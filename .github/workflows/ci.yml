@@ -2,9 +2,9 @@ name: CI
 
 on:
   push:
-    branches: [main, 'feature/**', 'fix/**']
+    branches: [main, Ball000, 'feature/**', 'fix/**']
   pull_request:
-    branches: [main]
+    branches: [main, Ball000]
 
 jobs:
   test:
