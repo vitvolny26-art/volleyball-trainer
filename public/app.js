@@ -1,5 +1,5 @@
 const scene=document.querySelector('#scene'),status=document.querySelector('#status');
-const backgrounds={left:'assets/serve-left.png',center:'assets/serve-center.png',right:'assets/serve-right.png'};
+const backgrounds={left:'/assets/serve-left.png',center:'/assets/serve-center.png',right:'/assets/serve-right.png'};
 let selected='center';
 function selectPosition(position){selected=position;scene.style.backgroundImage=`url("${backgrounds[position]}")`;document.querySelectorAll('.position').forEach(button=>button.classList.toggle('active',button.dataset.position===position));status.textContent=`Подача из ${position==='left'?'левой':position==='right'?'правой':'центральной'} позиции`}
 document.querySelectorAll('.position').forEach(button=>button.onclick=()=>selectPosition(button.dataset.position));
