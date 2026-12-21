@@ -1,0 +1,34 @@
+name: Volleyball Trainer CI
+on:
+  pull_request:
+    branches: [main]
+  push:
+    branches: [main, import/mvp]
+permissions:
+  contents: read
+jobs:
+  smoke:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci --ignore-scripts
+      - run: npm test
+      - name: Check HTTP without a camera
+        run: |
+          node server.js > smoke-server.log 2>&1 &
+          pid=$!
+          trap 'kill "$pid" 2>/dev/null || true' EXIT
+          for attempt in {1..10}; do
+            if curl -fsS http://127.0.0.1:3000/ -o smoke-index.html; then break; fi
+            sleep 1
+          done
+          grep -qi volleyball smoke-index.html
+          curl -fsS http://127.0.0.1:3000/phone.html -o /dev/null
+          curl -fsS http://127.0.0.1:3000/remote.html -o /dev/null
