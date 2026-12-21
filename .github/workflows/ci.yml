@@ -32,3 +32,9 @@ jobs:
           grep -qi volleyball smoke-index.html
           curl -fsS http://127.0.0.1:3000/phone.html -o /dev/null
           curl -fsS http://127.0.0.1:3000/remote.html -o /dev/null
+          curl -fsS http://127.0.0.1:3000/app.js -o smoke-app.js
+          grep -F "'./physics.js'" smoke-app.js
+          curl -fsS http://127.0.0.1:3000/physics.js -o smoke-physics.js
+          cmp public/physics.js smoke-physics.js
+          curl -fsS http://127.0.0.1:3000/api/health -o smoke-health.json
+          node -e 'if (require("./smoke-health.json").ok !== true) process.exit(1)'
