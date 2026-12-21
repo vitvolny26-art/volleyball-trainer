@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { createBall, stepBall, collideBallWithHand } from '../public/physics.js';
+import { createBall, stepBall, collideBallWithHand } from '../src/physics/ball.js';
 
 const bounds = { left: .04, right: .96, top: .05, bottom: .95 };
 let ball = stepBall(createBall({ x: .95, vx: .2 }), .1, bounds);

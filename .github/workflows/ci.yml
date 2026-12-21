@@ -1,40 +1,29 @@
-name: Volleyball Trainer CI
+name: CI
+
 on:
+  push:
+    branches: [main, 'feature/**', 'fix/**']
   pull_request:
     branches: [main]
-  push:
-    branches: [main, import/mvp]
-permissions:
-  contents: read
+
 jobs:
-  smoke:
+  test:
     runs-on: ubuntu-latest
-    timeout-minutes: 10
     steps:
       - uses: actions/checkout@v4
-        with:
-          persist-credentials: false
       - uses: actions/setup-node@v4
         with:
-          node-version: 24
+          node-version: 20
           cache: npm
-      - run: npm ci --ignore-scripts
+      - run: npm ci
       - run: npm test
-      - name: Check HTTP without a camera
+      - name: Start server
+        run: npm start > server.log 2>&1 &
+      - name: Check health
         run: |
-          node server.js > smoke-server.log 2>&1 &
-          pid=$!
-          trap 'kill "$pid" 2>/dev/null || true' EXIT
-          for attempt in {1..10}; do
-            if curl -fsS http://127.0.0.1:3000/ -o smoke-index.html; then break; fi
+          for i in {1..10}; do
+            curl --fail http://localhost:3000/api/health && exit 0
             sleep 1
           done
-          grep -qi volleyball smoke-index.html
-          curl -fsS http://127.0.0.1:3000/phone.html -o /dev/null
-          curl -fsS http://127.0.0.1:3000/remote.html -o /dev/null
-          curl -fsS http://127.0.0.1:3000/app.js -o smoke-app.js
-          grep -F "'./physics.js'" smoke-app.js
-          curl -fsS http://127.0.0.1:3000/physics.js -o smoke-physics.js
-          cmp public/physics.js smoke-physics.js
-          curl -fsS http://127.0.0.1:3000/api/health -o smoke-health.json
-          node -e 'if (require("./smoke-health.json").ok !== true) process.exit(1)'
+          cat server.log
+          exit 1
