@@ -16,8 +16,9 @@
 6. **BOL002.6 — contact solver**: swept sphere/capsule, скорость поверхности рук и импульс контакта. Реализован первый moving-platform solver.
 7. **BOL002.7 — net solver**: пересечение плоскости сетки, высота, антенны, restitution и боковое трение. Реализован первый solver отскока.
 8. **BOL002.8 — contact profiles**: `SERVE`, `SET`, `BUMP` с разной силой, вертикальным bias и spin transfer. Реализовано.
-9. **BOL002.9 — Unity adapter**: `BallIntegrator.cs`, `VolleyballAerodynamics.cs`, NUnit EditMode tests. Ожидает Unity-проект.
-10. **BOL002.10 — calibration**: сравнение траекторий с видео реальных float/topspin/serve и подбор `Cd/Cl`.
+9. **BOL002.9 — floor solver**: отскок, restitution, трение и затухание spin. Реализован первый solver.
+10. **BOL002.10 — Unity adapter**: `BallIntegrator.cs`, `VolleyballAerodynamics.cs`, NUnit EditMode tests. Ожидает Unity-проект.
+11. **BOL002.11 — calibration**: сравнение траекторий с видео реальных float/topspin/serve и подбор `Cd/Cl`.
 
 ## Источники и решения
 
