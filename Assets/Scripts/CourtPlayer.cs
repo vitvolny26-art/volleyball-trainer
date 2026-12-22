@@ -13,6 +13,7 @@ public sealed class CourtPlayer : MonoBehaviour
     public bool LessonActive{get;set;}
     public bool LessonUiCursor{get;set;}
     public bool FarSide=>farSide;
+    public bool ConsumedCursorClick{get;private set;}
     public void SetLessonStation(bool far,float distance){SetSide(far);controller.enabled=false;transform.position=new Vector3(0,.02f,far?distance:-distance);controller.enabled=true;}
 
     void Awake() { controller = GetComponent<CharacterController>(); }
@@ -28,11 +29,12 @@ public sealed class CourtPlayer : MonoBehaviour
     }
     void Update()
     {
+        ConsumedCursorClick=false;
         var keyboard = Keyboard.current; var mouse = Mouse.current;
         if (keyboard == null || LessonUiCursor) return;
         if (keyboard.escapeKey.wasPressedThisFrame) { Cursor.lockState = CursorLockMode.None; Cursor.visible = true; }
         if (keyboard.fKey.wasPressedThisFrame&&!LessonActive) SetSide(!farSide);
-        if (!LessonUiCursor && mouse != null && mouse.leftButton.wasPressedThisFrame) { Cursor.lockState = CursorLockMode.Locked; Cursor.visible = false; }
+        if (!LessonUiCursor && mouse != null && mouse.leftButton.wasPressedThisFrame && Cursor.lockState!=CursorLockMode.Locked && Application.isFocused) { ConsumedCursorClick=true;Cursor.lockState = CursorLockMode.Locked; Cursor.visible = false; }
         if (!LessonUiCursor && mouse != null && Cursor.lockState == CursorLockMode.Locked)
         {
             var look = mouse.delta.ReadValue() * mouseSensitivity;
@@ -40,6 +42,7 @@ public sealed class CourtPlayer : MonoBehaviour
             pitch = Mathf.Clamp(pitch - look.y, -75f, 75f);
             eyes.localRotation = Quaternion.Euler(pitch, 0, 0);
         }
+        if(Application.platform==RuntimePlatform.WebGLPlayer&&Cursor.lockState!=CursorLockMode.Locked)return;
         float x = ((keyboard.dKey.isPressed || keyboard.rightArrowKey.isPressed) ? 1 : 0) - ((keyboard.aKey.isPressed || keyboard.leftArrowKey.isPressed) ? 1 : 0);
         float z = ((keyboard.wKey.isPressed || keyboard.upArrowKey.isPressed) ? 1 : 0) - ((keyboard.sKey.isPressed || keyboard.downArrowKey.isPressed) ? 1 : 0);
         Vector3 movement = transform.TransformDirection(Vector3.ClampMagnitude(new Vector3(x,0,z), 1)) * speed;

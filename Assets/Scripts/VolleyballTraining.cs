@@ -208,7 +208,7 @@ public sealed class VolleyballTraining : MonoBehaviour
     float flightDuration,flightClock,nextAimUpdate;
     LineRenderer targetRing,incomingRing,aimRing;
     Material targetMat,incomingMat,aimMat;
-    GUIStyle title,label,large,small,helpText;
+    GUIStyle title,label,large,small,helpText,helpButton;
     public bool HelpVisible{get;private set;}=true;
     public void ToggleHelp(){HelpVisible=!HelpVisible;}
     readonly System.Random rng=new System.Random(23450);
@@ -225,7 +225,7 @@ public sealed class VolleyballTraining : MonoBehaviour
     public void StartLesson(G lesson,int level){
         preview.StopPreview();Lesson=lesson;Difficulty=Mathf.Clamp(level,1,3);Score.Reset();attempts=0;State=Round.Ready;
         player.LessonActive=true;player.LessonUiCursor=false;player.SetLessonStation(player.FarSide,lesson==G.Serve?9.0f:5.7f);
-        Cursor.lockState=CursorLockMode.Locked;Cursor.visible=false;
+        if(Application.platform!=RuntimePlatform.WebGLPlayer){Cursor.lockState=CursorLockMode.Locked;Cursor.visible=false;}
         if(opponent)opponent.Show(lesson==G.Bump,player.FarSide);
         PrepareRound();
     }
@@ -274,12 +274,12 @@ public sealed class VolleyballTraining : MonoBehaviour
         if(k.escapeKey.wasPressedThisFrame&&TrainingActive){ExitLesson();return;}
         if(!TrainingActive)return;
         if(k.hKey.wasPressedThisFrame)ToggleHelp();
-        if(k.tabKey.wasPressedThisFrame){player.LessonUiCursor=!player.LessonUiCursor;Cursor.lockState=player.LessonUiCursor?CursorLockMode.None:CursorLockMode.Locked;Cursor.visible=player.LessonUiCursor;}
+        if(k.tabKey.wasPressedThisFrame){player.LessonUiCursor=!player.LessonUiCursor;if(player.LessonUiCursor||Application.platform==RuntimePlatform.WebGLPlayer){Cursor.lockState=CursorLockMode.None;Cursor.visible=true;}else{Cursor.lockState=CursorLockMode.Locked;Cursor.visible=false;}}
         if(k.f1Key.wasPressedThisFrame&&State!=Round.Approach&&State!=Round.Flight){StartLesson(Lesson,1);return;}
         if(k.f2Key.wasPressedThisFrame&&State!=Round.Approach&&State!=Round.Flight){StartLesson(Lesson,2);return;}
         if(k.f3Key.wasPressedThisFrame&&State!=Round.Approach&&State!=Round.Flight){StartLesson(Lesson,3);return;}
-        if(player.LessonUiCursor)return;
-        bool left=!player.LessonUiCursor&&m!=null&&m.leftButton.wasPressedThisFrame,right=!player.LessonUiCursor&&m!=null&&m.rightButton.wasPressedThisFrame;
+        if(player.LessonUiCursor||(Application.platform==RuntimePlatform.WebGLPlayer&&Cursor.lockState!=CursorLockMode.Locked))return;
+        bool left=!player.LessonUiCursor&&!player.ConsumedCursorClick&&m!=null&&m.leftButton.wasPressedThisFrame,right=!player.LessonUiCursor&&m!=null&&m.rightButton.wasPressedThisFrame;
         bool leftUp=m!=null&&m.leftButton.wasReleasedThisFrame,rightUp=m!=null&&m.rightButton.wasReleasedThisFrame;
         if(State==Round.Ready){
             if(Lesson==G.Serve){if(left)BeginAttempt();}
@@ -299,7 +299,7 @@ public sealed class VolleyballTraining : MonoBehaviour
     public void RegisterRelease(){if(!charging)return;charging=false;heldTime=Mathf.Max(0,clock-pressTime);Power=ChargePower(heldTime);}
     public void AdvanceRound(float dt){if(State==Round.Approach)StepApproach(dt);else if(State==Round.Flight)StepFlight(dt);else if(State==Round.Feedback)StepFeedback(dt);}
     void LateUpdate(){
-        if(State==Round.Menu||State==Round.Completed||player.LessonUiCursor)return;
+        if(State==Round.Menu||State==Round.Completed||player.LessonUiCursor||(Application.platform==RuntimePlatform.WebGLPlayer&&Cursor.lockState!=CursorLockMode.Locked))return;
         if(State==Round.Approach||State==Round.Flight)AdvanceRound(Time.deltaTime);
         else if(State==Round.Feedback)StepFeedback(Time.deltaTime);
         UpdateMarkers();
@@ -461,7 +461,7 @@ public sealed class VolleyballTraining : MonoBehaviour
     void DrawHelp(float scale){
         float right=Screen.width/scale;
         float panelWidth=335f,x=right-panelWidth-16;
-        if(GUI.Button(new Rect(right-260,12,244,34),HelpVisible?"Убрать подсказки [H]":"Показать подсказки [H]"))ToggleHelp();
+        if(GUI.Button(new Rect(right-260,12,244,34),HelpVisible?"Убрать подсказки [H]":"Показать подсказки [H]",helpButton))ToggleHelp();
         if(!HelpVisible)return;
         GUI.Box(new Rect(x,52,panelWidth,255),"");
         GUI.Label(new Rect(x+12,57,panelWidth-24,28),"УПРАВЛЕНИЕ",title);
@@ -476,7 +476,7 @@ public sealed class VolleyballTraining : MonoBehaviour
         GUI.Label(new Rect(x+12,278,panelWidth-24,22),"H — скрыть · Tab — освободить курсор",small);
     }
     void OnGUI(){
-        if(title==null){title=new GUIStyle(GUI.skin.label){fontSize=22,fontStyle=FontStyle.Bold};title.normal.textColor=Color.white;label=new GUIStyle(GUI.skin.label){fontSize=14};label.normal.textColor=Color.white;large=new GUIStyle(GUI.skin.label){fontSize=32,fontStyle=FontStyle.Bold};large.normal.textColor=Color.white;small=new GUIStyle(GUI.skin.label){fontSize=12};small.normal.textColor=Color.white;helpText=new GUIStyle(GUI.skin.label){fontSize=14,wordWrap=true};helpText.normal.textColor=Color.white;}
+        if(title==null){title=new GUIStyle(GUI.skin.label){fontSize=22,fontStyle=FontStyle.Bold};title.normal.textColor=Color.white;label=new GUIStyle(GUI.skin.label){fontSize=14};label.normal.textColor=Color.white;large=new GUIStyle(GUI.skin.label){fontSize=32,fontStyle=FontStyle.Bold};large.normal.textColor=Color.white;small=new GUIStyle(GUI.skin.label){fontSize=12};small.normal.textColor=Color.white;helpText=new GUIStyle(GUI.skin.label){fontSize=14,wordWrap=true};helpText.normal.textColor=Color.white;helpButton=new GUIStyle(GUI.skin.button);Font f=Resources.Load<Font>("Fonts/NotoSans-Regular");if(f!=null){title.font=label.font=large.font=small.font=helpText.font=helpButton.font=f;}}
         float width=350,scale=Mathf.Clamp(Screen.width/1600f,.85f,1.15f);Matrix4x4 old=GUI.matrix;GUI.matrix=Matrix4x4.TRS(Vector3.zero,Quaternion.identity,new Vector3(scale,scale,1));
         float bottom=Screen.height/scale;
         if(State==Round.Menu){
@@ -500,6 +500,7 @@ public sealed class VolleyballTraining : MonoBehaviour
         }
         if(TrainingActive)DrawHelp(scale);
         if(TrainingActive){GUI.color=Color.white;float cx=Screen.width/scale*.5f,cy=Screen.height/scale*.5f;GUI.DrawTexture(new Rect(cx-6,cy,12,1),Texture2D.whiteTexture);GUI.DrawTexture(new Rect(cx,cy-6,1,12),Texture2D.whiteTexture);}
+        if(TrainingActive&&Application.platform==RuntimePlatform.WebGLPlayer&&Cursor.lockState!=CursorLockMode.Locked&&!player.LessonUiCursor){GUI.Box(new Rect(Screen.width/scale*.5f-220,12,440,45),"");GUI.Label(new Rect(Screen.width/scale*.5f-208,19,416,28),"Щёлкни в поле для захвата мыши / Click to play",label);}
         GUI.matrix=old;
     }
     void OnDestroy(){if(targetMat)Destroy(targetMat);if(incomingMat)Destroy(incomingMat);if(aimMat)Destroy(aimMat);}
