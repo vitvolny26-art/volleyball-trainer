@@ -1,0 +1,55 @@
+// BOL002: переносимое детерминированное ядро аэродинамики мяча.
+// Единицы SI; не зависит от DOM, Canvas или Unity.
+export const BALL = Object.freeze({
+  mass: 0.270,
+  radius: 0.105,
+  airDensity: 1.225,
+  gravity: 9.81,
+  area: Math.PI * 0.105 ** 2,
+  viscosity: 1.516e-5,
+});
+
+const finite = v => Number.isFinite(v);
+const vec = (x=0,y=0,z=0) => ({x,y,z});
+const add = (a,b) => vec(a.x+b.x,a.y+b.y,a.z+b.z);
+const scale = (a,s) => vec(a.x*s,a.y*s,a.z*s);
+const cross = (a,b) => vec(a.y*b.z-a.z*b.y,a.z*b.x-a.x*b.z,a.x*b.y-a.y*b.x);
+const length = a => Math.hypot(a.x,a.y,a.z);
+
+export function dragCoefficient(speed, ball=BALL) {
+  if(!finite(speed)||speed<0) throw new RangeError('Invalid speed');
+  const re=speed*2*ball.radius/ball.viscosity;
+  if(re<=1e5)return .50;
+  if(re>=2.8e5)return .17;
+  const t=(re-1e5)/(1.8e5);
+  return .50+(.17-.50)*(t*t*(3-2*t));
+}
+
+export function aerodynamicForces(state, params={}) {
+  const ball={...BALL,...params};
+  const velocity=state.velocity, spin=state.angularVelocity||vec();
+  const speed=length(velocity);
+  if(![velocity.x,velocity.y,velocity.z,spin.x,spin.y,spin.z].every(finite))throw new RangeError('Invalid ball state');
+  if(speed<1e-8)return {drag:vec(),magnus:vec(),float:vec(),total:vec(),speed,cd:dragCoefficient(0,ball)};
+  const cd=params.cd??dragCoefficient(speed,ball);
+  const drag=scale(velocity,-.5*ball.airDensity*ball.area*cd*speed/ball.mass);
+  const spinRate=length(spin), spinRatio=spinRate*ball.radius/speed;
+  const cl=Math.min(params.clMax??.25,(params.clSlope??.35)*spinRatio);
+  const magnus=spinRate<1e-8?vec():scale(cross(spin,velocity),.5*ball.airDensity*ball.area*cl/(spinRate*ball.mass));
+  const float=spinRate<(params.floatSpinThreshold??3)&&speed>3
+    ? vec(Math.sin((params.time??0)*2.1+(params.seed??0))*0.15,Math.sin((params.time??0)*1.7+1.3)*0.08,Math.cos((params.time??0)*1.9+(params.seed??0))*0.15)
+    : vec();
+  return {drag,magnus,float,total:add(add(drag,magnus),float),speed,cd};
+}
+
+export function stepBall(state,dt,params={}) {
+  if(!state||!finite(dt)||dt<=0)throw new RangeError('Invalid timestep');
+  const force=aerodynamicForces(state,{...params,time:(params.time??0)+dt});
+  const acceleration=add(vec(0,-BALL.gravity,0),force.total);
+  const velocity=add(state.velocity,scale(acceleration,dt));
+  return {...state,position:add(state.position,scale(velocity,dt)),velocity,time:(state.time??0)+dt,forces:force};
+}
+
+export function createBall(overrides={}) {
+  return {position:vec(0,2,0),velocity:vec(),angularVelocity:vec(),time:0,...overrides};
+}
