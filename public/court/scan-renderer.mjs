@@ -1,4 +1,4 @@
-/* Actual coastal photogrammetry: no GPU needed for this textured projection. */
+/* Textured world-space geometry with a depth buffer, independent of GPU. */
 const NEAR=.08;
 const clamp=(x,a,b)=>Math.max(a,Math.min(b,x));
 export function clipTextured(poly){
@@ -56,10 +56,10 @@ export function extractScanSources(T,root,textureReader=readTexture){
  root.updateMatrixWorld(true);const parts=[],cache=new Map();
  root.traverse(node=>{
   if(!node.isMesh)return;
-  const g=node.geometry,pos=g.getAttribute('position'),uv=g.getAttribute('uv'),color=g.getAttribute('color');if(!pos||!uv)throw Error('Missing source geometry/UV');
+  const g=node.geometry,pos=g.getAttribute('position'),uv=g.getAttribute('uv'),color=g.getAttribute('color');if(!pos||(!uv&&node.material?.map))throw Error('Missing source geometry/UV');
   const v=new T.Vector3(),world=new Float32Array(pos.count*9),lo=[Infinity,Infinity,Infinity],hi=[-Infinity,-Infinity,-Infinity];
   for(let i=0;i<pos.count;i++){
-   v.fromBufferAttribute(pos,i).applyMatrix4(node.matrixWorld);const p=[v.x,v.y,-v.z];world.set([...p,uv.getX(i),uv.getY(i),color?.itemSize===4?color.getW(i):1,color?color.getX(i):1,color?color.getY(i):1,color?color.getZ(i):1],i*9);
+   v.fromBufferAttribute(pos,i).applyMatrix4(node.matrixWorld);const p=[v.x,v.y,-v.z];world.set([...p,uv?.getX(i)??0,uv?.getY(i)??0,color?.itemSize===4?color.getW(i):1,color?color.getX(i):1,color?color.getY(i):1,color?color.getZ(i):1],i*9);
    for(let j=0;j<3;j++){lo[j]=Math.min(lo[j],p[j]);hi[j]=Math.max(hi[j],p[j]);}
   }
   const m=node.material;if(!m)throw Error('Missing material');
