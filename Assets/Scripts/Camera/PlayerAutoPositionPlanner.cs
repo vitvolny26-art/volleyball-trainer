@@ -13,8 +13,9 @@ namespace VolleyballTrainer.CameraInput
             Vector3 gravity)
         {
             var t = Mathf.Max(0f, predictionSeconds);
-            return ballPosition + ballVelocity * t + 0.5f * gravity * t * t
-                   with { y = contactHeight };
+            var predicted = ballPosition + ballVelocity * t + 0.5f * gravity * t * t;
+            predicted.y = contactHeight;
+            return predicted;
         }
 
         public static Vector3 ClampTarget(
