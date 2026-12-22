@@ -1,0 +1,40 @@
+using UnityEngine;
+
+namespace VolleyballTrainer.Technique
+{
+    /// <summary>Converts a contact event into feedback without changing ball state or lesson state.</summary>
+    public static class TechniqueContactEvaluator
+    {
+        public static TechniqueEvaluation EvaluateForearmPass(TechniqueContactEvent contact)
+        {
+            if (!contact.contactDetected)
+            {
+                return new TechniqueEvaluation(
+                    contact,
+                    TechniqueFeedback.NotEvaluable("Контакт не был уверенно обнаружен."));
+            }
+
+            var platformAngle = Mathf.Abs(Vector3.Angle(
+                contact.handNormal.sqrMagnitude > 0.0001f ? contact.handNormal : Vector3.up,
+                Vector3.up));
+
+            var handSeparation = 0f;
+            var armSwingSpeed = contact.handVelocity.magnitude;
+
+            var observation = new ForearmPassTechniqueAnalyzer.Observation(
+                contactHeight: contact.contactHeight,
+                platformAngleDegrees: platformAngle,
+                contactTimingErrorSeconds: contact.timingErrorSeconds,
+                squatDepth: contact.squatDepth,
+                handSeparationMeters: handSeparation,
+                contactOnForearms: contact.contactOnForearms,
+                armSwingSpeed: armSwingSpeed,
+                handConfidence: contact.confidence,
+                bodyConfidence: contact.confidence);
+
+            return new TechniqueEvaluation(
+                contact,
+                ForearmPassTechniqueAnalyzer.Analyze(observation));
+        }
+    }
+}
