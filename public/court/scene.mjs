@@ -1,5 +1,8 @@
 /* global document, window, devicePixelRatio, ResizeObserver, Image, URL */
 import * as T from 'three';
+import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js';
+import {MeshoptDecoder} from 'three/addons/libs/meshopt_decoder.module.js';
+import {MODEL_NAMES,VOLUME_PROPS,fitValues} from './volume-resort.mjs';
 import {COURT,geometry} from './geometry.mjs';
 import {cameraPreset,cameraState,moveCamera,renderPose} from './camera.mjs';
 import {createSoftwareRenderer} from './software-renderer.mjs';
@@ -36,6 +39,8 @@ const scene=new T.Scene();
 scene.background=new T.Color('#b9dbe9');
 scene.fog=new T.FogExp2('#c4dce4',.011);
 let skyDome=null,seaMaterial=null,seaSky=null;
+const photoScenery=new T.Group();scene.add(photoScenery);
+let volumeReady=false;
 const skyAsset=new URL('./court/textures/'+SKY_FILE,document.baseURI).href;
 if(renderer){
  // Built-in sphere material avoids custom shader compatibility issues.
@@ -62,7 +67,7 @@ if(renderer){
   tex.colorSpace=T.SRGBColorSpace;tex.magFilter=T.LinearFilter;tex.minFilter=T.LinearMipmapLinearFilter;tex.anisotropy=Math.min(8,renderer.capabilities.getMaxAnisotropy());tex.needsUpdate=true;
   const mesh=new T.Mesh(new T.PlaneGeometry(RESORT.right-RESORT.left,RESORT.top-RESORT.bottom),new T.ShaderMaterial({uniforms:{panorama:{value:tex}},vertexShader:RESORT_VERTEX,fragmentShader:RESORT_FRAGMENT,transparent:true,side:T.DoubleSide,depthWrite:true,fog:false,toneMapped:false}));
   mesh.position.set((RESORT.left+RESORT.right)/2,(RESORT.bottom+RESORT.top)/2,-RESORT.depth);
-  scene.add(mesh);canvas.dataset.resortMaterial='photo-world-webgl';
+  photoScenery.add(mesh);if(!volumeReady)canvas.dataset.resortMaterial='photo-world-webgl';
  },undefined,()=>{canvas.dataset.resortMaterial='unavailable';});
 }
 function leftAsset(name){return new URL('./court/textures/'+name,document.baseURI).href;}
@@ -76,7 +81,7 @@ if(renderer){
    if(p.mirror){tex.repeat.x=-1;tex.offset.x=1;}
    tex.needsUpdate=true;
    const obj=new T.Mesh(new T.PlaneGeometry(p.w,p.h),new T.MeshBasicMaterial({map:tex,transparent:true,alphaTest:.04,side:T.DoubleSide,depthWrite:true,fog:false,toneMapped:false}));
-   obj.position.set(p.x,p.h/2-.025,-p.z);obj.rotation.y=p.angle;scene.add(obj);
+   obj.position.set(p.x,p.h/2-.025,-p.z);obj.rotation.y=p.angle;photoScenery.add(obj);
    // Sun-projected alpha silhouette on the actual sand plane. Placement is
    // independent of the camera and outside/alongside the free zone.
    const vertices=propCorners(p,true).flatMap(([x,y,z])=>[x,y,-z]),geom=new T.BufferGeometry();
@@ -86,10 +91,27 @@ if(renderer){
    const shadow=new T.Mesh(geom,new T.ShaderMaterial({uniforms:{silhouette:{value:source},opacity:{value:p.type.startsWith('palm')?.28:p.type==='garden'?.22:.18}},vertexShader:`varying vec2 vUV;void main(){vUV=uv;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}`,fragmentShader:`uniform sampler2D silhouette;uniform float opacity;varying vec2 vUV;void main(){float a=texture2D(silhouette,vUV).a*opacity;if(a<.008)discard;gl_FragColor=vec4(.15,.16,.13,a);
  #include <colorspace_fragment>
 }`,transparent:true,depthWrite:false,side:T.DoubleSide,toneMapped:false}));
-   shadow.renderOrder=1;scene.add(shadow);
+   shadow.renderOrder=1;photoScenery.add(shadow);
   }
-  canvas.dataset.leftScenery='photo-cutouts-webgl';
+  if(!volumeReady)canvas.dataset.leftScenery='photo-cutouts-webgl';
  }).catch(()=>{canvas.dataset.leftScenery='unavailable';});
+}
+// The downloaded source geometry is loaded locally, atomically, and shared
+// between instances. Do not remove the legacy scenery until all models load.
+const volumeURL=file=>new URL('./court/models/'+file,document.baseURI).href;
+if(renderer){
+ const loader=new GLTFLoader().setMeshoptDecoder(MeshoptDecoder);
+ Promise.all(MODEL_NAMES.map(async n=>[n,(await loader.loadAsync(volumeURL(n+'.glb'))).scene])).then(entries=>{
+  const sources=Object.fromEntries(entries),root=new T.Group();
+  for(const spec of VOLUME_PROPS){
+   const original=sources[spec.type],bounds=new T.Box3().setFromObject(original),f=fitValues(bounds,spec);
+   const item=original.clone(true);item.scale.setScalar(f.scale);item.position.set(f.x,f.y,f.z);
+   item.traverse(o=>{if(o.isMesh){o.castShadow=!['hill','cliff'].includes(spec.type);o.receiveShadow=true;}});
+   const placement=new T.Group();placement.add(item);placement.position.set(spec.x,0,-spec.z);placement.rotation.y=spec.angle;root.add(placement);
+  }
+  scene.add(root);photoScenery.visible=false;volumeReady=true;renderer.shadowMap.needsUpdate=true;
+  canvas.dataset.leftScenery='gltf-volume-webgl';canvas.dataset.resortMaterial='gltf-volume-webgl';
+ }).catch(e=>{canvas.dataset.volumeError='asset-load';console.warn('COURT volume models unavailable; photo scenery retained',e);});
 }
 scene.add(new T.HemisphereLight('#e5f4ff','#ad977a',1.7));
 const sun=new T.DirectionalLight('#fff5de',2.25);sun.position.set(-10,20,-12);sun.castShadow=true;sun.shadow.mapSize.set(2048,2048);sun.shadow.bias=-.00015;sun.shadow.normalBias=.018;Object.assign(sun.shadow.camera,{left:-16,right:16,top:18,bottom:-18,near:1,far:55});scene.add(sun);
@@ -236,6 +258,7 @@ function resize(){const {clientWidth:w,clientHeight:h}=canvas;if(w&&h){if(render
 new ResizeObserver(resize).observe(canvas);
 rebuild('men');reset('overview');resize();
 if(software){
+ fetch(volumeURL('volume-proxies.json')).then(r=>{if(!r.ok)throw Error('volume proxy HTTP '+r.status);return r.json();}).then(data=>{software.setVolumeAssets(data);canvas.dataset.volumeAssets='mesh-proxies-ready';drawSoftware();}).catch(()=>{canvas.dataset.volumeAssets='unavailable';});
  loadSoftwareSand();
  Promise.all(Object.entries(LEFT_FILES).map(([name,file])=>new Promise((resolve,reject)=>{const img=new Image();img.onload=()=>resolve([name,img]);img.onerror=reject;img.src=leftAsset(file);}))).then(entries=>{software.setLeftImages(Object.fromEntries(entries));canvas.dataset.leftScenery='photo-cutouts-cpu';drawSoftware();}).catch(()=>{canvas.dataset.leftScenery='unavailable';});
  const resort=new Image();resort.onload=()=>{try{software.setResortImage(resort);canvas.dataset.resortMaterial='photo-world-cpu';drawSoftware();}catch{canvas.dataset.resortMaterial='unavailable';}};
