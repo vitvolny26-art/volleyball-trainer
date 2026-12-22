@@ -17,3 +17,13 @@ Rebuild scene with the local Unity Pipeline after compiling: unity command scrip
 - Transparent anti-aliased net grid (10 cm squares), round posts, protective padding, tension cables and red/white antennas. No solid panel hiding the view. Original physics/collision objects retained.
 - Rebuild order: CourtBuilder.Build, CourtVisuals001.Apply, CourtVisuals001Finish.Apply, CourtCoast001.Apply (after each dependent asset is imported); scripts are local tools, not runtime scripts.
 - QA: real Play Mode, camera captures both ends + sea; W z -9.000 to -5.739, F z +9.000 yaw=180, 50 arm bones preserved. One sampled frame ~67.5 FPS; not a benchmark. Console 0 errors. WebGL not exported/tested yet. Visual foundation only, not a finished game or photorealistic art.
+
+## COURT002 - visual quality and native Full HD (2026-12-22)
+
+Root cause: Game View was 673 x 470 with Low Resolution Aspect Ratios enabled and 1.5x scale. Editor maximized, Low Resolution disabled, Full HD 1920 x 1080 selected. PC profile renders at 1.0x scale with FXAA, 1024 main-light shadows, one cascade, unnecessary SSAO and depth/opaque passes disabled. Standalone defaults to 1920 x 1080 fullscreen-window. The editor preference is local; choose Full HD and disable Low Resolution if the editor layout is reset.
+
+New 8192 x 4096 real Mondello coastal panorama (distant sky, mountains, vegetation and buildings only; fixed in world coordinates); 4096 x 4096 actual sand diffuse + normal, natural grass atlas; improved visible regulation 5 cm blue lines. Court geometry, player collision and input unchanged. The coast remains world-space geometry. No giant 3D landscape; distant background is a photographic panorama, not navigable geometry.
+
+QA: Game View and camera 1920 x 1080, renderScale=1, actual capture source screen Full HD. Sampled smooth FPS 43.6 after all visuals (before optimization ~23 at Full HD); no sustained benchmark claimed. F switched to +9m facing 180 degrees; 50 arm bones still present; console 0 errors. Hands remain the temporary model; not final character art. Native editor verified; WebGL export not tested.
+
+Rebuild after COURT001: AgentScripts/CourtVisuals002.cs -> CourtVisuals002.Apply. Sources and CC0 licenses in Assets/ThirdParty/PolyHaven/SOURCES.txt.
