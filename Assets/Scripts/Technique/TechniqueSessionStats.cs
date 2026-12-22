@@ -69,6 +69,10 @@ namespace VolleyballTrainer.Technique
                 case TechniqueError.InsufficientSquat: return "Недостаточный присед";
                 case TechniqueError.ContactOutsideForearms: return "Контакт выполнен не предплечьями";
                 case TechniqueError.ExcessiveArmSwing: return "Слишком сильный мах руками";
+                case TechniqueError.SetHandsTooLow: return "Руки слишком низко для верхней передачи";
+                case TechniqueError.SetHandsTooSeparated: return "Окно передачи слишком широкое";
+                case TechniqueError.SetHandsAsymmetric: return "Руки сработали несимметрично";
+                case TechniqueError.SetContactOnPalms: return "Контакт выполнен ладонями";
                 case TechniqueError.TrackingLowConfidence: return "Камера плохо видела движение";
                 default: return "Не выявлена";
             }
