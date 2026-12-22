@@ -6,7 +6,7 @@ using UnityEditor;
 
 public static class HandDetails002A
 {
-    const int N=4096, M=2048;
+    const int N=4096, M=4096;
     const string Dir="Assets/GeneratedCourt/";
     static Color32[] pixels, original, mask;
     static float[] heights;
@@ -23,7 +23,7 @@ public static class HandDetails002A
     static void Paint(int x,int y,Color32 c,float alpha,float h=0,float polish=0){
         if(x<0||x>=N||y<0||y>=N||alpha<=0)return;int i=y*N+x;if(!Skin(pixels[i]))return;
         pixels[i]=Mix(pixels[i],c,Mathf.Clamp01(alpha));
-        int j=(y/2)*M+x/2;heights[j]+=h*alpha;
+        int j=(y*M/N)*M+x*M/N;heights[j]+=h*alpha;
         if(polish>0)mask[j]=new Color32(0,0,0,Byte(Mathf.Lerp(mask[j].a,polish,Mathf.Clamp01(alpha))));
     }
     static void Stroke(Vector2 a,Vector2 b,float width,Color32 c,float opacity,float h=0){
@@ -185,12 +185,12 @@ public static class HandDetails002A
             float sx=(float)x*1023/(N-1);int ix=(int)sx;float tx=sx-ix;int jx=Mathf.Min(1023,ix+1);
             Color32 a=Mix(original[iy*1024+ix],original[iy*1024+jx],tx),b=Mix(original[jy*1024+ix],original[jy*1024+jx],tx);
             Color32 c=Mix(a,b,ty);if(Skin(c)){
-                float fine=(R()-.5f)*8.5f+Mathf.Sin(x*.081f+y*.049f)*1.6f;
+                float fine=(R()-.5f)*6.5f+Mathf.Sin(x*.081f+y*.049f)*1.6f;
                 c=new Color32(Byte(c.r+fine+1),Byte(c.g+fine),Byte(c.b+fine-1),255);
             }pixels[y*N+x]=c;
           }
         }
-        for(int i=0;i<mask.Length;i++){mask[i]=new Color32(0,0,0,75);heights[i]=(R()-.5f)*.023f;}
+        for(int i=0;i<mask.Length;i++){mask[i]=new Color32(0,0,0,75);heights[i]=(R()-.5f)*.016f;}
         int hairs=0,nails=0,creases=0,anatomy=0;var report=new List<string>();
         foreach(string side in new[]{"R","L"}){
           rig.GetPalmFrame(side,out _,out Vector3 palm);hairs+=Hairs(rig,side);anatomy+=PalmAndForearmAnatomy(rig,side);

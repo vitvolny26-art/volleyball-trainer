@@ -118,6 +118,84 @@ public sealed class VolleyballHandRig : MonoBehaviour
             b.rotation=Quaternion.AngleAxis(degrees,hinge.normalized)*b.rotation;
         }
     }
+    // HANDS002C: independent thumb/index/middle distal pad constraints on a sphere.
+    // The remaining fingers retain the relaxed hand pose, without grabbing.
+    public static Vector3 SetPadRadial(string digit,float side)
+    {
+        if(digit=="thumb")return new Vector3(side*.030f,-.091f,-.050f).normalized;
+        if(digit=="f_index")return new Vector3(side*.066f,-.030f,-.078f).normalized;
+        return new Vector3(side*.090f,.012f,-.056f).normalized;
+    }
+    static float SetPadLength(string digit)=>digit=="thumb"?.011f:.012f;
+    // Calibrated against the baked high-detail fingertip skin (about 10 mm from bone center).
+    const float SetPadThickness=.010f;
+    // Anatomically constrained forward kinematics. Unlike unconstrained IK, a
+    // finger can only flex about its own hinge and modestly spread at the MCP.
+    // No sideways PIP/DIP bending or backwards distal phalanx rotation.
+    public void FitSetFingerPads(Vector3 center,Quaternion frame,float radius,float amount)
+    {
+        if(amount<=0)return;
+        foreach(string side in new[]{"R","L"}){
+            float sign=side=="R"?1f:-1f;
+            GetPalmFrame(side,out _,out Vector3 palm);
+            foreach(string digit in new[]{"thumb","f_index","f_middle"}){
+                Transform a=map[digit+".01."+side],b=map[digit+".02."+side],c=map[digit+".03."+side];
+                Vector3 target=center+frame*SetPadRadial(digit,sign)*radius;
+                Vector3 root=a.position,d1=b.position-root,d2=c.position-b.position,d3=c.up.normalized;
+                Quaternion ar=a.rotation,br=b.rotation,cr=c.rotation;
+                Vector3 Hinge(Vector3 d){var h=Vector3.Cross(d.normalized,palm);return h.sqrMagnitude>.0001f?h.normalized:frame*Vector3.right;}
+                Vector3 h1=Hinge(d1),h2=Hinge(d2),h3=Hinge(d3);
+                bool thumb=digit=="thumb";
+                float spreadMax=thumb?34f:19f;
+                float[] lo={-spreadMax,-8f,0f,0f};
+                float[] hi={spreadMax,thumb?40f:35f,thumb?36f:34f,thumb?23f:24f};
+                float[] v={0f,4f,5f,3f};
+                void Evaluate(float[] q,out Quaternion qa,out Quaternion qb,out Quaternion qc,out Vector3 pad)
+                {
+                    Quaternion spread=Quaternion.AngleAxis(q[0],palm);
+                    qa=Quaternion.AngleAxis(q[1],spread*h1)*spread;
+                    qb=Quaternion.AngleAxis(q[2],qa*h2);
+                    qc=Quaternion.AngleAxis(q[3],qb*qa*h3);
+                    Vector3 end=root+qa*d1+qb*qa*d2;
+                    Vector3 axis=qc*qb*qa*d3;
+                    Vector3 mid=end+axis*SetPadLength(digit);
+                    Vector3 inward=Vector3.ProjectOnPlane(center-mid,axis).normalized;
+                    pad=mid+inward*SetPadThickness;
+                }
+                float Score(float[] q)
+                {
+                    Evaluate(q,out _,out _,out _,out Vector3 p);
+                    float gap=Vector3.Distance(p,center)-radius;
+                    float error=gap*gap*(gap<0?9f:5f)+.22f*(p-target).sqrMagnitude;
+                    // Prefer a softly curved, low-strain pose instead of a forced target.
+                    float penalty=(q[0]*q[0]*.15f+q[1]*q[1]*.08f+q[2]*q[2]*.08f+q[3]*q[3]*.10f)*.000000025f;
+                    return error+penalty;
+                }
+                float best=Score(v);
+                foreach(float step in new[]{18f,9f,4.5f,2.25f,1.125f})
+                for(int pass=0;pass<2;pass++)
+                for(int i=0;i<4;i++){
+                    float original=v[i],selected=original;
+                    foreach(float direction in new[]{-1f,1f}){
+                        v[i]=Mathf.Clamp(original+direction*step,lo[i],hi[i]);
+                        float score=Score(v);if(score<best){best=score;selected=v[i];}
+                    }
+                    v[i]=selected;
+                }
+                for(int i=0;i<4;i++)v[i]*=amount;
+                Evaluate(v,out Quaternion ca,out Quaternion cb,out Quaternion cc,out _);
+                a.rotation=ca*ar;b.rotation=cb*ca*br;c.rotation=cc*cb*ca*cr;
+            }
+        }
+    }
+    // Diagnostic anatomical pad location (bone-based thickness estimate, not a sensor).
+    public Vector3 GetSetPad(string side,string digit,Vector3 center)
+    {
+        var c=map[digit+".03."+side];Vector3 axis=c.up.normalized;
+        Vector3 mid=c.position+axis*SetPadLength(digit);
+        Vector3 inward=Vector3.ProjectOnPlane(center-mid,axis).normalized;
+        return mid+inward*SetPadThickness;
+    }
     public Vector3 BonePosition(string name){return map[name].position;}
     // Anatomical palm frame: center between wrist and knuckles, never fingertip bones.
     public void GetPalmFrame(string side,out Vector3 center,out Vector3 normal)
