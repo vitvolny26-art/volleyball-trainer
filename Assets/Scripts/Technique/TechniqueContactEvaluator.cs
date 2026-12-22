@@ -37,6 +37,28 @@ namespace VolleyballTrainer.Technique
                 ForearmPassTechniqueAnalyzer.Analyze(observation));
         }
 
+        public static TechniqueEvaluation EvaluateAttack(TechniqueContactEvent contact)
+        {
+            if (!contact.contactDetected)
+                return new TechniqueEvaluation(
+                    contact,
+                    TechniqueFeedback.NotEvaluable("Атакующий контакт не был уверенно обнаружен."));
+
+            var observation = new AttackTechniqueAnalyzer.Observation(
+                contactHeight: contact.contactHeight,
+                timingErrorSeconds: contact.timingErrorSeconds,
+                swingSpeed: contact.handVelocity.magnitude,
+                elbowHeight: contact.handPosition.y,
+                wristLeadMeters: Mathf.Max(0f, contact.handPosition.z - contact.ballPosition.z),
+                followThrough: contact.handVelocity.magnitude > 0.15f,
+                handConfidence: contact.confidence,
+                bodyConfidence: contact.confidence);
+
+            return new TechniqueEvaluation(
+                contact,
+                AttackTechniqueAnalyzer.Analyze(observation));
+        }
+
         public static TechniqueEvaluation EvaluateOverheadSet(TechniqueContactEvent contact)
         {
             if (!contact.contactDetected)
