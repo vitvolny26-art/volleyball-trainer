@@ -90,3 +90,24 @@ export function collideBallWithNet(state, net, dt, options={}) {
   const side=state.position.z<0?-1:1;
   return {hit:true,state:{...state,position:{...state.position,z:side*(radius+.001)},velocity}};
 }
+
+export const CONTACT_PROFILES=Object.freeze({
+  SERVE:Object.freeze({restitution:.86,minSpeed:8,maxSpeed:32,spinScale:1.0,verticalBias:.92}),
+  SET:Object.freeze({restitution:.62,minSpeed:2.5,maxSpeed:12,spinScale:.35,verticalBias:.72}),
+  BUMP:Object.freeze({restitution:.48,minSpeed:3,maxSpeed:16,spinScale:.2,verticalBias:.58}),
+});
+
+export function applyContactProfile(state, contact, profile='BUMP', options={}) {
+  const config={...CONTACT_PROFILES[profile],...options};
+  if(!CONTACT_PROFILES[profile]||!state||!contact)throw new RangeError('Invalid contact profile');
+  const normal=normalize(contact.normal??vec(0,1,0));
+  const handVelocity=contact.velocity??vec();
+  const incoming=add(state.velocity,scale(handVelocity,-1));
+  const normalSpeed=Math.max(0,-dot(incoming,normal));
+  const requested=Math.max(config.minSpeed,normalSpeed*(1+config.restitution));
+  const speed=Math.min(config.maxSpeed,requested);
+  const outgoing=add(handVelocity,scale(normal,speed));
+  const horizontal=vec(outgoing.x,0,outgoing.z);
+  const lifted=add(horizontal,vec(0,speed*config.verticalBias,0));
+  return {...state,velocity:scale(normalize(lifted),Math.min(config.maxSpeed,length(lifted))),angularVelocity:scale(contact.spin??vec(),config.spinScale)};
+}
