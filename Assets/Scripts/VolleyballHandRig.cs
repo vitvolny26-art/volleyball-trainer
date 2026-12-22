@@ -92,6 +92,49 @@ public sealed class VolleyballHandRig : MonoBehaviour
         }
     }
     public Vector3 BonePosition(string name){return map[name].position;}
+    // Anatomical palm frame: center between wrist and knuckles, never fingertip bones.
+    public void GetPalmFrame(string side,out Vector3 center,out Vector3 normal)
+    {
+        Vector3 wrist=map["hand."+side].position;
+        Vector3 knuckle=map["f_middle.01."+side].position;
+        Vector3 digit=(knuckle-wrist).normalized;
+        Vector3 across=(map["f_index.01."+side].position-map["f_pinky.01."+side].position).normalized;
+        center=Vector3.Lerp(wrist,knuckle,.53f);
+        normal=(side=="R"?Vector3.Cross(digit,across):Vector3.Cross(across,digit)).normalized;
+    }
+    // Sample the actual skin triangle along the central palm normal, rather than a finger or bone.
+    // Called at the fixed release/contact keyframes only; no per-frame mesh allocation.
+    public float MeasurePalmSkinOffset(string side)
+    {
+        GetPalmFrame(side,out Vector3 center,out Vector3 normal);
+        Mesh mesh=new Mesh();
+        try {
+            skin.BakeMesh(mesh);
+            Vector3[] v=mesh.vertices;int[] tri=mesh.triangles;
+            // Imported FBX scale is already reflected in baked vertices.
+            Matrix4x4 toWorld=Matrix4x4.TRS(skin.transform.position,skin.transform.rotation,Vector3.one);
+            Vector3 origin=center+normal*.065f, direction=-normal;
+            float best=float.PositiveInfinity;
+            for(int i=0;i<tri.Length;i+=3){
+                Vector3 a=toWorld.MultiplyPoint3x4(v[tri[i]]);
+                Vector3 e1=toWorld.MultiplyPoint3x4(v[tri[i+1]])-a;
+                Vector3 e2=toWorld.MultiplyPoint3x4(v[tri[i+2]])-a;
+                Vector3 h=Vector3.Cross(direction,e2);float det=Vector3.Dot(e1,h);
+                if(Mathf.Abs(det)<1e-8f)continue;
+                float inv=1/det;Vector3 q=origin-a;
+                float u=Vector3.Dot(q,h)*inv;if(u<0||u>1)continue;
+                Vector3 k=Vector3.Cross(q,e1);
+                float w=Vector3.Dot(direction,k)*inv;if(w<0||u+w>1)continue;
+                float d=Vector3.Dot(e2,k)*inv;if(d>=0&&d<best)best=d;
+            }
+            if(float.IsInfinity(best)||best>.09f)throw new InvalidOperationException("Palm skin surface not found: "+side);
+            return .065f-best;
+        } finally { Destroy(mesh); }
+    }
+    public Vector3 GetPalmSkinPoint(string side,float offset,out Vector3 normal)
+    {
+        GetPalmFrame(side,out Vector3 center,out normal);return center+normal*offset;
+    }
     public Vector3 GetPalmCenter(string side){var h=map["hand."+side].position;return Vector3.LerpUnclamped(h,map["palm_middle."+side].position,1.35f);}
     public Vector3 GetPalmNormal(string side)
     {
