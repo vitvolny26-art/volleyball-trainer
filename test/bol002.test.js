@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import {BALL,createBall,dragCoefficient,aerodynamicForces,stepBall,collideBallWithPlatform} from '../src/physics/bol002.js';
+import {BALL,createBall,dragCoefficient,aerodynamicForces,stepBall,collideBallWithPlatform,collideBallWithNet} from '../src/physics/bol002.js';
 
 test('BOL002 uses official-scale SI ball constants',()=>{assert.equal(BALL.mass,.270);assert.equal(BALL.radius,.105);});
 test('drag coefficient changes through drag crisis',()=>{assert.ok(dragCoefficient(5)>.45);assert.ok(dragCoefficient(25)<.2);});
@@ -16,4 +16,15 @@ test('platform contact misses when the ball is moving away or outside the sweep'
  const platform={position:{x:0,y:.9,z:0},velocity:{x:0,y:0,z:0},normal:{x:0,y:1,z:0},radius:.08};
  assert.equal(collideBallWithPlatform(createBall({position:{x:0,y:1.04,z:0},velocity:{x:0,y:2,z:0}}),platform,1/120).hit,false);
  assert.equal(collideBallWithPlatform(createBall({position:{x:2,y:1.04,z:0},velocity:{x:0,y:-4,z:0}}),platform,1/120).hit,false);
+});
+test('net contact reflects the ball instead of freezing it',()=>{
+ const state=createBall({position:{x:0,y:2,z:-.12},velocity:{x:1,y:0,z:8}});
+ const result=collideBallWithNet(state,{height:2.43,halfWidth:4.25},1/60);
+ assert.equal(result.hit,true);assert.ok(result.state.velocity.z<0);assert.ok(result.state.velocity.x<1);assert.ok(result.state.position.z<0);
+});
+test('ball above net or outside antennas passes without net collision',()=>{
+ const high=createBall({position:{x:0,y:3,z:-.12},velocity:{x:0,y:0,z:8}});
+ const wide=createBall({position:{x:5,y:2,z:-.12},velocity:{x:0,y:0,z:8}});
+ assert.equal(collideBallWithNet(high,{height:2.43,halfWidth:4.25},1/60).hit,false);
+ assert.equal(collideBallWithNet(wide,{height:2.43,halfWidth:4.25},1/60).hit,false);
 });
