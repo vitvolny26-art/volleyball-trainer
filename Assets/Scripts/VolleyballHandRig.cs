@@ -59,7 +59,10 @@ public sealed class VolleyballHandRig : MonoBehaviour
     {
         Transform upper=map["upper_arm."+suffix],forearm=map["forearm."+suffix],handControl=map["hand."+suffix+".control"],hand=map["hand."+suffix];
         Transform middle=map["f_middle.03."+suffix],index=map["palm_index."+suffix],pinky=map["palm_pinky."+suffix];
-        Vector3 shoulder=upper.position;float l1=Vector3.Distance(shoulder,forearm.position),l2=Vector3.Distance(forearm.position,handControl.position);
+        float l1=Vector3.Distance(upper.position,forearm.position),l2=Vector3.Distance(forearm.position,handControl.position);
+        // Platform-only shoulder protraction/adduction, preserving measured arm lengths.
+        if(platformGrip>0){var shift=frameRotation*new Vector3(-side*.055f,0,.01f)*platformGrip;var savedHand=handControl.position;upper.position+=shift;handControl.position=savedHand+shift;}
+        Vector3 shoulder=upper.position;
         Vector3 innerLocal=forearm.InverseTransformDirection(GetPalmNormal(suffix));
         Vector3 axisLocal=forearm.InverseTransformDirection(handControl.position-forearm.position).normalized;
         Vector3 desired=framePosition+frameRotation*wrist,delta=desired-shoulder;
@@ -94,8 +97,11 @@ public sealed class VolleyballHandRig : MonoBehaviour
         Transform a=map["thumb.01."+suffix],b=map["thumb.02."+suffix],c=map["thumb.03."+suffix];
         Vector3 desired=frame*(side>0?new Vector3(.30f,.36f,.88f):new Vector3(.44f,.74f,.51f)).normalized;
         a.rotation=Quaternion.Slerp(a.rotation,Quaternion.FromToRotation(b.position-a.position,desired)*a.rotation,amount);
-        Vector3 next=frame*(side>0?new Vector3(.14f,-.10f,1):new Vector3(.10f,-.04f,.99f)).normalized;
+        Vector3 next=frame*(side>0?new Vector3(.14f,-.16f,1):new Vector3(.10f,-.16f,.99f)).normalized;
         b.rotation=Quaternion.Slerp(b.rotation,Quaternion.FromToRotation(c.position-b.position,next)*b.rotation,amount);
+        // The distal thumb pad lies against the clasp instead of protruding upward.
+        Vector3 flat=frame*new Vector3(.10f,-.37f,.92f).normalized;
+        c.rotation=Quaternion.Slerp(c.rotation,Quaternion.FromToRotation(c.up,flat)*c.rotation,amount);
     }
     void Curl(string suffix,string prefix,float amount,Vector3 normal,float platformGrip=0)
     {

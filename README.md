@@ -71,3 +71,9 @@ Gesture 3: right palm rests inside the left; curled four fingers are tucked unde
 References: USA Volleyball forearm passing lesson https://usavolleyball.org/wp-content/uploads/2020/12/High-school-lesson-plans.pdf#page=6 ; https://usavolleyball.org/resource/deliberate-practice-the-path-to-improvement/ ; https://usavolleyball.org/resource/five-keys-to-better-passing/ .
 
 QA: Bump002BTest.Verify PASS both directions; thumb distal bone distance 0.030m; all eight distal finger bones at least 0.015m below the thumbs; min elbow angle 165.9 degrees; ball tangent to both forearm points throughout contact (radius .107m); 0.030m wrist yield; pass sample y=2.748m z=+/-4.968m on own half; camera reset. Actual key 3 enters PLATFORM_READY and completes to READY. Serve002ATest.Verify PASS, set unchanged, compiler/console errors 0. Inspect the grip just before contact at 1.12s. No changes to the court or skin material.
+
+### HANDS002B reference refinement (2026-12-22)
+
+Based on owner-supplied photo: thumb distal phalanges now point forward and down; shoulder protraction and inward elbow cue reduce the elbow center spacing from approx 0.248m to 0.106m and the platform sample spacing from approx 0.123m to 0.074m. Same palm-in-palm grip; all non-thumb distal bones remain below thumbs. Re-measured contact on both actual forearm skins. Additional texture pass projects 391 anatomically placed line segments onto the curved palm/wrist/inner forearm UV: palmar creases, thenar fold, wrist folds, subtle flexor tendons and subcutaneous veins; improved nail lunula and retained 4K albedo, 2K normals, 1,693 forearm hairs. No change to source FBX.
+
+QA: Bump002BTest.Verify PASS both sides, thumbs 0.026m apart, distal fingers >=0.010m below thumbs, elbow 165.9 degrees, wrist yield 0.030m, pass 2.764m high in own half. Serve002ATest.Verify PASS, set phase unchanged. 1080p actual frame captured; 0 console errors.

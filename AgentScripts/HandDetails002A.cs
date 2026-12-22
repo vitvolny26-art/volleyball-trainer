@@ -39,14 +39,14 @@ public static class HandDetails002A
         if(det<1e-14f)return Vector2.zero;float de=Vector3.Dot(v,e),df=Vector3.Dot(v,f);
         return (h.ub-h.ua)*((cc*de-bb*df)/det)+(h.uc-h.ua)*((aa*df-bb*de)/det);
     }
-    static bool Cast(Vector3 center,Vector3 outward,out Hit hit){
-        hit=new Hit{d=100};Vector3 o=center+outward*.026f,d=-outward;
+    static bool Cast(Vector3 center,Vector3 outward,out Hit hit,float reach=.026f){
+        hit=new Hit{d=100};Vector3 o=center+outward*reach,d=-outward;
         for(int i=0;i<triangles.Length;i+=3){
             int ia=triangles[i],ib=triangles[i+1],ic=triangles[i+2];var a=verts[ia];var e1=verts[ib]-a;var e2=verts[ic]-a;
             var h=Vector3.Cross(d,e2);float det=Vector3.Dot(e1,h);if(Mathf.Abs(det)<1e-9f)continue;
             var q=o-a;float u=Vector3.Dot(q,h)/det;if(u<0||u>1)continue;
             var k=Vector3.Cross(q,e1);float w=Vector3.Dot(d,k)/det;if(w<0||w+u>1)continue;
-            float t=Vector3.Dot(e2,k)/det;if(t<.006f||t>.043f||t>=hit.d)continue;
+            float t=Vector3.Dot(e2,k)/det;if(t<.006f||t>reach+.017f||t>=hit.d)continue;
             hit=new Hit{a=a,b=verts[ib],c=verts[ic],ua=uv[ia],ub=uv[ib],uc=uv[ic],p=uv[ia]*(1-u-w)+uv[ib]*u+uv[ic]*w,d=t};
         }return hit.d<100;
     }
@@ -68,7 +68,11 @@ public static class HandDetails002A
               Paint(x,y,cuticle,edge*(1-inside)*.35f,-.008f);
               Paint(x,y,c,edge*inside*.76f,.012f,155);
               // Very subtle longitudinal nail ridges.
-              if(inside>.4f)Paint(x,y,new Color32(222,193,184,255),.045f*(.5f+.5f*Mathf.Sin(u*51)),.002f);
+              if(inside>.4f){
+                  Paint(x,y,new Color32(222,193,184,255),.045f*(.5f+.5f*Mathf.Sin(u*51)),.002f);
+                  float lunula=Mathf.Clamp01(1-(u*u*5f+(v+.72f)*(v+.72f)*18f));
+                  Paint(x,y,new Color32(218,200,187,255),lunula*.33f,.001f,165);
+              }
             }
         }
     }
@@ -86,6 +90,48 @@ public static class HandDetails002A
             float highlight=Mathf.Max(0,1-(u*u+(v+.34f)*(v+.34f))*3.6f);
             Paint(x,y,new Color32(220,177,150,255),highlight*.16f,.008f);
         }
+    }
+    // Project small anatomical paths onto the actual curved skin UV islands.
+    // Wide, translucent colour is paired with narrow relief, never a hard drawn line.
+    static int SurfacePath(Func<float,Vector3> path,Vector3 outward,float reach,int steps,Color32 tint,float opacity,float width,float height){
+        bool have=false;Vector2 last=default;int strokes=0;
+        for(int i=0;i<=steps;i++){
+            float t=(float)i/steps;
+            if(!Cast(path(t),outward,out Hit h,reach)||!Skin(Src(h.p))){have=false;continue;}
+            if(have&&Vector2.Distance(last,h.p)<.035f){
+                float fade=Mathf.Lerp(.30f,1f,Mathf.Sin(Mathf.PI*t));
+                Stroke(last,h.p,width*2.7f,tint,opacity*.20f*fade,height*.35f);
+                Stroke(last,h.p,width,tint,opacity*.62f*fade,height);strokes++;
+            }
+            last=h.p;have=true;
+        }
+        return strokes;
+    }
+    static int PalmAndForearmAnatomy(VolleyballHandRig rig,string side){
+        Vector3 wrist=rig.BonePosition("hand."+side),knuckle=rig.BonePosition("f_middle.01."+side);
+        Vector3 limb=knuckle-wrist,digit=limb.normalized;
+        Vector3 across=(rig.BonePosition("f_index.01."+side)-rig.BonePosition("f_pinky.01."+side)).normalized;
+        rig.GetPalmFrame(side,out _,out Vector3 palm);
+        float width=Vector3.Distance(rig.BonePosition("f_index.01."+side),rig.BonePosition("f_pinky.01."+side))*.5f;
+        Color32 crease=new Color32(130,79,64,255),tendon=new Color32(223,180,148,255),vein=new Color32(103,125,108,255);
+        Vector3 P(float t,float shift)=>wrist+limb*t+across*(width*shift);
+        int n=0;
+        // Two major palmar creases and the curved thenar fold.
+        n+=SurfacePath(t=>P(.73f-.13f*t+.05f*Mathf.Sin(t*Mathf.PI),Mathf.Lerp(-.88f,.76f,t)),palm,.034f,18,crease,.32f,.00043f,-.020f);
+        n+=SurfacePath(t=>P(.41f+.11f*Mathf.Sin(t*Mathf.PI),Mathf.Lerp(-.82f,.70f,t)),palm,.034f,18,crease,.25f,.00038f,-.015f);
+        n+=SurfacePath(t=>P(Mathf.Lerp(.12f,.72f,t),.67f-.54f*Mathf.Sin(t*Mathf.PI)),palm,.034f,18,crease,.28f,.00039f,-.016f);
+        // Wrist flexion creases.
+        n+=SurfacePath(t=>P(.08f+.025f*Mathf.Sin(t*Mathf.PI),Mathf.Lerp(-.74f,.74f,t)),palm,.05f,16,crease,.28f,.00040f,-.018f);
+        n+=SurfacePath(t=>P(-.045f+.025f*Mathf.Sin(t*Mathf.PI),Mathf.Lerp(-.66f,.66f,t)),palm,.05f,16,crease,.20f,.00033f,-.010f);
+        Vector3 elbow=rig.BonePosition("forearm."+side),axis=(wrist-elbow).normalized;
+        Vector3 inner=Vector3.ProjectOnPlane(palm,axis).normalized,transverse=Vector3.Cross(inner,axis).normalized;
+        // Subtle branching subcutaneous veins, with irregular paths and taper.
+        n+=SurfacePath(t=>Vector3.Lerp(elbow,wrist,Mathf.Lerp(.28f,.89f,t))+transverse*(.012f+.006f*Mathf.Sin(t*5.7f)),inner,.065f,40,vein,.17f,.00058f,.008f);
+        n+=SurfacePath(t=>Vector3.Lerp(elbow,wrist,Mathf.Lerp(.47f,.94f,t))+transverse*(-.012f+.005f*Mathf.Sin(t*7.2f+.8f)),inner,.065f,32,vein,.14f,.00047f,.006f);
+        // Low-relief flexor tendons along the distal forearm, visible in the cup grip.
+        foreach(float offset in new[]{-.008f,.004f,.015f})
+            n+=SurfacePath(t=>Vector3.Lerp(elbow,wrist,Mathf.Lerp(.72f,.98f,t))+transverse*offset,inner,.065f,16,tendon,.145f,.00072f,.018f);
+        return n;
     }
     static int Hairs(VolleyballHandRig rig,string side){
         Vector3 elbow=rig.BonePosition("forearm."+side),wrist=rig.BonePosition("hand."+side),axis=(wrist-elbow).normalized;
@@ -145,9 +191,9 @@ public static class HandDetails002A
           }
         }
         for(int i=0;i<mask.Length;i++){mask[i]=new Color32(0,0,0,75);heights[i]=(R()-.5f)*.023f;}
-        int hairs=0,nails=0,creases=0;var report=new List<string>();
+        int hairs=0,nails=0,creases=0,anatomy=0;var report=new List<string>();
         foreach(string side in new[]{"R","L"}){
-          rig.GetPalmFrame(side,out _,out Vector3 palm);hairs+=Hairs(rig,side);
+          rig.GetPalmFrame(side,out _,out Vector3 palm);hairs+=Hairs(rig,side);anatomy+=PalmAndForearmAnatomy(rig,side);
           foreach(string digit in new[]{"f_index","f_middle","f_ring","f_pinky","thumb"}){
             var joint=rig.BonePosition(digit+".03."+side);var prev=rig.BonePosition(digit+".02."+side);
             Vector3 direction=(joint-prev).normalized,dorsal=Vector3.ProjectOnPlane(-palm,direction).normalized;
@@ -201,6 +247,6 @@ public static class HandDetails002A
         mat.EnableKeyword("_NORMALMAP");mat.EnableKeyword("_METALLICSPECGLOSSMAP");
         EditorUtility.SetDirty(mat);AssetDatabase.SaveAssets();
         pixels=null;original=null;mask=null;heights=null;verts=null;uv=null;triangles=null;
-        return "Mapped nails="+nails+" joint creases="+creases+" hairs="+hairs+"; "+string.Join(" | ",report);
+        return "Mapped nails="+nails+" joint creases="+creases+" hairs="+hairs+" anatomical strokes="+anatomy+"; "+string.Join(" | ",report);
     }
 }

@@ -47,12 +47,12 @@ public sealed class VolleyballGesturePreview : MonoBehaviour
     // Thumbs are parallel; the forearms create a single broad, angled surface.
     // Overlapping palm-in-palm grip: right palm rests in the left, the four
     // fingers are folded together underneath, with just the thumbs paired on top.
-    static H BumpR=>new H(new Vector3(.021f,-.375f,.467f),new Vector3(-.25f,-.09f,.965f),new Vector3(-.20f,-.98f,0),new Vector3(.3f,-1,.08f),.69f,.73f,0);
-    static H BumpL=>new H(new Vector3(-.028f,-.390f,.470f),new Vector3(.31f,-.35f,.884f),new Vector3(.66f,.75f,0),new Vector3(-.3f,-1,.08f),1f,.96f,0);
-    static H BumpDownR=>new H(new Vector3(.021f,-.404f,.452f),new Vector3(-.25f,-.09f,.965f),new Vector3(-.20f,-.98f,0),new Vector3(.3f,-1,.08f),.69f,.73f,0);
-    static H BumpDownL=>new H(new Vector3(-.028f,-.419f,.455f),new Vector3(.31f,-.35f,.884f),new Vector3(.66f,.75f,0),new Vector3(-.3f,-1,.08f),1f,.96f,0);
-    static H BumpOutR=>new H(new Vector3(.021f,-.333f,.477f),new Vector3(-.25f,-.03f,.968f),new Vector3(-.20f,-.98f,0),new Vector3(.3f,-1,.08f),.69f,.73f,0);
-    static H BumpOutL=>new H(new Vector3(-.028f,-.348f,.480f),new Vector3(.31f,-.28f,.909f),new Vector3(.66f,.75f,0),new Vector3(-.3f,-1,.08f),1f,.96f,0);
+    static H BumpR=>new H(new Vector3(.021f,-.375f,.492f),new Vector3(-.25f,-.09f,.965f),new Vector3(-.20f,-.98f,0),new Vector3(-1,-.30f,.08f),.69f,.73f,0);
+    static H BumpL=>new H(new Vector3(-.028f,-.390f,.495f),new Vector3(.31f,-.35f,.884f),new Vector3(.66f,.75f,0),new Vector3(1,-.30f,.08f),1f,.96f,0);
+    static H BumpDownR=>new H(new Vector3(.021f,-.404f,.477f),new Vector3(-.25f,-.09f,.965f),new Vector3(-.20f,-.98f,0),new Vector3(-1,-.30f,.08f),.69f,.73f,0);
+    static H BumpDownL=>new H(new Vector3(-.028f,-.419f,.480f),new Vector3(.31f,-.35f,.884f),new Vector3(.66f,.75f,0),new Vector3(1,-.30f,.08f),1f,.96f,0);
+    static H BumpOutR=>new H(new Vector3(.021f,-.333f,.502f),new Vector3(-.25f,-.03f,.968f),new Vector3(-.20f,-.98f,0),new Vector3(-1,-.30f,.08f),.69f,.73f,0);
+    static H BumpOutL=>new H(new Vector3(-.028f,-.348f,.505f),new Vector3(.31f,-.28f,.909f),new Vector3(.66f,.75f,0),new Vector3(1,-.30f,.08f),1f,.96f,0);
     public void Configure(VolleyballHandRig handRig,Transform eye,Transform previewBall){rig=handRig;eyes=eye;ball=previewBall;}
     void Awake(){if(ball)ball.gameObject.SetActive(false);}
     void Update()
