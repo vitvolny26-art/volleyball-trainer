@@ -3,6 +3,8 @@ import * as T from 'three';
 import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js';
 import {MeshoptDecoder} from 'three/addons/libs/meshopt_decoder.module.js';
 import {MODEL_NAMES,VOLUME_PROPS,fitValues} from './volume-resort.mjs';
+import {extractScanSources} from './scan-renderer.mjs';
+import {horizonMesh} from './distant-horizon.mjs';
 import {COURT,geometry} from './geometry.mjs';
 import {cameraPreset,cameraState,moveCamera,renderPose} from './camera.mjs';
 import {createSoftwareRenderer} from './software-renderer.mjs';
@@ -40,7 +42,7 @@ scene.background=new T.Color('#b9dbe9');
 scene.fog=new T.FogExp2('#c4dce4',.011);
 let skyDome=null,seaMaterial=null,seaSky=null;
 const photoScenery=new T.Group();scene.add(photoScenery);
-let volumeReady=false;
+let volumeReady=false,scanReady=false;
 const skyAsset=new URL('./court/textures/'+SKY_FILE,document.baseURI).href;
 if(renderer){
  // Built-in sphere material avoids custom shader compatibility issues.
@@ -101,7 +103,19 @@ if(renderer){
 const volumeURL=file=>new URL('./court/models/'+file,document.baseURI).href;
 if(renderer){
  const loader=new GLTFLoader().setMeshoptDecoder(MeshoptDecoder);
- Promise.all(MODEL_NAMES.map(async n=>[n,(await loader.loadAsync(volumeURL(n+'.glb'))).scene])).then(entries=>{
+ loader.loadAsync(volumeURL('mooloolaba-coast.glb')).then(gltf=>{
+  const root=gltf.scene;
+  new T.TextureLoader().load(resortAsset,tex=>{
+    tex.colorSpace=T.SRGBColorSpace;tex.magFilter=T.LinearFilter;tex.minFilter=T.LinearMipmapLinearFilter;
+    const a=horizonMesh(),g=new T.BufferGeometry();g.setAttribute('position',new T.Float32BufferAttribute(a.p,3));g.setAttribute('uv',new T.Float32BufferAttribute(a.uv,2));g.setIndex(a.indices);
+    const m=new T.ShaderMaterial({uniforms:{panorama:{value:tex}},vertexShader:RESORT_VERTEX,fragmentShader:RESORT_FRAGMENT,transparent:true,side:T.DoubleSide,depthWrite:true,fog:false,toneMapped:false});
+    const horizon=new T.Mesh(g,m);horizon.renderOrder=-3;scene.add(horizon);canvas.dataset.horizon='curved-world-arc';
+  });
+  root.traverse(o=>{if(o.isMesh){o.material.toneMapped=Boolean(o.material.isMeshStandardMaterial);o.material.fog=true;if(o.material.map)o.material.map.anisotropy=Math.min(8,renderer.capabilities.getMaxAnisotropy());}});
+  scene.add(root);volumeReady=scanReady=true;photoScenery.visible=false;
+  canvas.dataset.leftScenery=canvas.dataset.resortMaterial='photogrammetry-webgl';canvas.dataset.scanAssets='ready';
+ }).catch(e=>{canvas.dataset.scanAssets='unavailable';console.warn('Scan unavailable; retaining legacy scenery',e);
+ return Promise.all(MODEL_NAMES.map(async n=>[n,(await loader.loadAsync(volumeURL(n+'.glb'))).scene])).then(entries=>{
   const sources=Object.fromEntries(entries),root=new T.Group();
   for(const spec of VOLUME_PROPS){
    const original=sources[spec.type],bounds=new T.Box3().setFromObject(original),f=fitValues(bounds,spec);
@@ -111,7 +125,7 @@ if(renderer){
   }
   scene.add(root);photoScenery.visible=false;volumeReady=true;renderer.shadowMap.needsUpdate=true;
   canvas.dataset.leftScenery='gltf-volume-webgl';canvas.dataset.resortMaterial='gltf-volume-webgl';
- }).catch(e=>{canvas.dataset.volumeError='asset-load';console.warn('COURT volume models unavailable; photo scenery retained',e);});
+ }).catch(e=>{canvas.dataset.volumeError='asset-load';console.warn('COURT volume models unavailable; photo scenery retained',e);});});
 }
 scene.add(new T.HemisphereLight('#e5f4ff','#ad977a',1.7));
 const sun=new T.DirectionalLight('#fff5de',2.25);sun.position.set(-10,20,-12);sun.castShadow=true;sun.shadow.mapSize.set(2048,2048);sun.shadow.bias=-.00015;sun.shadow.normalBias=.018;Object.assign(sun.shadow.camera,{left:-16,right:16,top:18,bottom:-18,near:1,far:55});scene.add(sun);
@@ -250,18 +264,23 @@ attachMovementKeys(document,window,stepButtons);
 document.querySelector('#category').addEventListener('change',e=>rebuild(e.target.value));
 document.querySelector('#fov').addEventListener('input',e=>{camera.fov=+e.target.value;camera.updateProjectionMatrix();document.querySelector('#fovVal').textContent=e.target.value+'°';drawSoftware();});
 let last=null;
-canvas.addEventListener('pointerdown',e=>{canvas.setPointerCapture(e.pointerId);last=[e.clientX,e.clientY];canvas.focus();});
+canvas.addEventListener('pointerdown',e=>{canvas.setPointerCapture(e.pointerId);last=[e.clientX,e.clientY];software?.setMoving(true);canvas.focus();});
 canvas.addEventListener('pointermove',e=>{if(!last)return;setCamera({yaw:state.yaw-(e.clientX-last[0])*.005,pitch:state.pitch-(e.clientY-last[1])*.004});last=[e.clientX,e.clientY];});
-for(const ev of ['pointerup','pointercancel','lostpointercapture'])canvas.addEventListener(ev,()=>last=null);
+for(const ev of ['pointerup','pointercancel','lostpointercapture'])canvas.addEventListener(ev,()=>{if(!last)return;last=null;software?.setMoving(false);drawSoftware();});
 function drawSoftware(){if(software)software.draw(state,canvas.clientWidth,canvas.clientHeight,camera.fov,Math.min(devicePixelRatio,2),performance.now()/1000);}
 function resize(){const {clientWidth:w,clientHeight:h}=canvas;if(w&&h){if(renderer)renderer.setSize(w,h,false);camera.aspect=w/h;camera.updateProjectionMatrix();drawSoftware();}}
 new ResizeObserver(resize).observe(canvas);
 rebuild('men');reset('overview');resize();
 if(software){
- fetch(volumeURL('volume-proxies.json')).then(r=>{if(!r.ok)throw Error('volume proxy HTTP '+r.status);return r.json();}).then(data=>{software.setVolumeAssets(data);canvas.dataset.volumeAssets='mesh-proxies-ready';drawSoftware();}).catch(()=>{canvas.dataset.volumeAssets='unavailable';});
+ const loader=new GLTFLoader().setMeshoptDecoder(MeshoptDecoder);
+ loader.loadAsync(volumeURL('mooloolaba-coast.glb')).then(gltf=>{
+  software.setScanAssets(extractScanSources(T,gltf.scene));scanReady=true;canvas.dataset.scanAssets='ready';
+  canvas.dataset.leftScenery=canvas.dataset.resortMaterial='photogrammetry-cpu';drawSoftware();
+ }).catch(e=>{canvas.dataset.scanAssets='unavailable';console.warn('Scan unavailable; retaining legacy scenery',e);
+ return fetch(volumeURL('volume-proxies.json')).then(r=>{if(!r.ok)throw Error('volume proxy HTTP '+r.status);return r.json();}).then(data=>{software.setVolumeAssets(data);canvas.dataset.volumeAssets='mesh-proxies-ready';drawSoftware();}).catch(()=>{canvas.dataset.volumeAssets='unavailable';});});
  loadSoftwareSand();
- Promise.all(Object.entries(LEFT_FILES).map(([name,file])=>new Promise((resolve,reject)=>{const img=new Image();img.onload=()=>resolve([name,img]);img.onerror=reject;img.src=leftAsset(file);}))).then(entries=>{software.setLeftImages(Object.fromEntries(entries));canvas.dataset.leftScenery='photo-cutouts-cpu';drawSoftware();}).catch(()=>{canvas.dataset.leftScenery='unavailable';});
- const resort=new Image();resort.onload=()=>{try{software.setResortImage(resort);canvas.dataset.resortMaterial='photo-world-cpu';drawSoftware();}catch{canvas.dataset.resortMaterial='unavailable';}};
+ Promise.all(Object.entries(LEFT_FILES).map(([name,file])=>new Promise((resolve,reject)=>{const img=new Image();img.onload=()=>resolve([name,img]);img.onerror=reject;img.src=leftAsset(file);}))).then(entries=>{software.setLeftImages(Object.fromEntries(entries));if(!scanReady)canvas.dataset.leftScenery='photo-cutouts-cpu';drawSoftware();}).catch(()=>{canvas.dataset.leftScenery='unavailable';});
+ const resort=new Image();resort.onload=()=>{try{software.setResortImage(resort);if(!scanReady)canvas.dataset.resortMaterial='photo-world-cpu';drawSoftware();}catch{canvas.dataset.resortMaterial='unavailable';}};
  resort.onerror=()=>{canvas.dataset.resortMaterial='unavailable';};resort.src=resortAsset;
  const photo=new Image();photo.onload=()=>{try{software.setSkyImage(photo);canvas.dataset.skyMaterial='photo-cpu';drawSoftware();}catch{canvas.dataset.skyMaterial='gradient-fallback';}};
  photo.onerror=()=>{canvas.dataset.skyMaterial='gradient-fallback';};photo.src=skyAsset;

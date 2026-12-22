@@ -10,7 +10,8 @@
       "feature/court-palm-villa": false,
       "feature/court-sand-relief": false,
       "feature/court-resort-variation": false,
-      "feature/court-volume-resort": false
+      "feature/court-volume-resort": false,
+      "feature/court-photogrammetry": false
     }
   },
   "buildCommand": "npm run build",

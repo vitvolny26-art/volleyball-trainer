@@ -61,3 +61,8 @@ export function reliefIndex(x,z,size=RELIEF_SIZE){
  return 4*(Math.floor((v-Math.floor(v))*size)*size+Math.floor((u-Math.floor(u))*size));
 }
 export function reliefMultiplier(value){return .65+value/255*.70;}
+export function reliefSample(pixels,x,z,size=RELIEF_SIZE){
+ const u=x/RELIEF_METERS+.5,v=z/RELIEF_METERS+.5,q=(u-Math.floor(u))*size,r=(v-Math.floor(v))*size;
+ const ix=Math.floor(q),iz=Math.floor(r),fx=q-ix,fz=r-iz,jx=(ix+1)%size,jz=(iz+1)%size;
+ return (pixels[4*(iz*size+ix)]*(1-fx)+pixels[4*(iz*size+jx)]*fx)*(1-fz)+(pixels[4*(jz*size+ix)]*(1-fx)+pixels[4*(jz*size+jx)]*fx)*fz;
+}
