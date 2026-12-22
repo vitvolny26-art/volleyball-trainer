@@ -12,9 +12,9 @@ public sealed class VolleyballGesturePreview : MonoBehaviour
     const float Radius=.107f;
     Vector3 basePosition,bodyPosition,anchorOffset;
     Quaternion baseRotation,bodyRotation,baseLocalRotation,anchorRotation;
-    Vector3 serveRelease,serveContact,setContact,bumpContact,serveTossVelocity,serveFlightVelocity;
+    Vector3 serveRelease,serveContact,serveExit,setContact,bumpContact,serveTossVelocity,serveFlightVelocity;
     float serveLeftSkin,serveRightSkin,serveLandTime;
-    const float TossRelease=1.30f, PalmStrike=1.73f;
+    const float TossRelease=1.30f, PalmStrike=1.73f, PalmRelease=1.80f;
     public float ServeLeftSkinOffset=>serveLeftSkin; public float ServeRightSkinOffset=>serveRightSkin;
     public Vector3 ServeBallCenter=>ball.position;
     Gesture mode;
@@ -33,6 +33,8 @@ public sealed class VolleyballGesturePreview : MonoBehaviour
     static H ServeCockRight=>new H(new Vector3(.32f,.11f,-.055f),new Vector3(.02f,.97f,.18f),new Vector3(.0f,-.18f,.98f),new Vector3(1,.22f,-.65f),0,0,0);
     static H ServeDriveRight=>new H(new Vector3(.265f,.155f,.075f),new Vector3(-.05f,.98f,-.18f),new Vector3(.02f,.18f,.98f),new Vector3(.83f,.10f,-.5f),0,0,0);
     static H ServeStrikeRight=>new H(new Vector3(.195f,.225f,.205f),new Vector3(-.025f,.98f,-.20f),new Vector3(0,.20f,.98f),new Vector3(.75f,-.45f,-.2f),0,0,0);
+    // A brief, deliberately visible impact phase: wrist flexes forward before separation.
+    static H ServeContactEndRight=>new H(new Vector3(.195f,.26f,.255f),new Vector3(-.025f,.999f,.035f),new Vector3(0,-.035f,.999f),new Vector3(.75f,-.45f,-.2f),0,0,0);
     static H ServeFollowRight=>new H(new Vector3(.16f,.12f,.33f),new Vector3(-.10f,.76f,.64f),new Vector3(.02f,-.64f,.76f),new Vector3(.4f,-1,0),0,0,0);
     static H SetR=>new H(new Vector3(.145f,.080f,.255f),new Vector3(-.37f,.79f,.49f),new Vector3(-.65f,.50f,.56f),new Vector3(1,-.35f,0),.12f,.23f,.08f);
     static H SetL=>new H(new Vector3(-.145f,.080f,.255f),new Vector3(.37f,.79f,.49f),new Vector3(.65f,.50f,.56f),new Vector3(-1,-.35f,0),.12f,.23f,.08f);
@@ -90,7 +92,9 @@ public sealed class VolleyballGesturePreview : MonoBehaviour
             // Rigid open palm directs central impulse; choose a plausible deep float serve.
             Vector3 n=Quaternion.Inverse(baseRotation)*rightNormal;
             serveFlightVelocity=n*13.0f+Vector3.up*1.25f;
-            float height=basePosition.y+serveContact.y-Radius;
+            ApplyPose(ServeContactEndRight,LeftReady,0);
+            serveExit=ToFrame(rig.GetPalmSkinPoint("R",serveRightSkin,out Vector3 exitNormal)+exitNormal*Radius);
+            float height=basePosition.y+serveExit.y-Radius;
             serveLandTime=(serveFlightVelocity.y+Mathf.Sqrt(serveFlightVelocity.y*serveFlightVelocity.y+19.62f*Mathf.Max(0,height)))/9.81f;
         }
         ApplyPose(SetR,SetL,0);
@@ -135,20 +139,30 @@ public sealed class VolleyballGesturePreview : MonoBehaviour
                 r=t<1.50f?H.Lerp(ServeCockRight,ServeDriveRight,Ease(1.37f,1.50f,t)):H.Lerp(ServeDriveRight,ServeStrikeRight,Mathf.Pow(Mathf.InverseLerp(1.50f,PalmStrike,t),2f));
                 gaze=Mathf.Atan2(at.y,new Vector2(at.x,at.z).magnitude)*Mathf.Rad2Deg+6f;
                 yaw=Mathf.Atan2(at.x,at.z)*Mathf.Rad2Deg*.75f;
+            }else if(t<=PalmRelease){
+                Phase="PALM_STRIKE";
+                float u=Mathf.InverseLerp(PalmStrike,PalmRelease,t);
+                r=H.Lerp(ServeStrikeRight,ServeContactEndRight,u);l=LeftReady;
+                Vector3 look=Vector3.Lerp(serveContact,serveExit,u);
+                gaze=Mathf.Atan2(look.y,new Vector2(look.x,look.z).magnitude)*Mathf.Rad2Deg+6f;
+                yaw=Mathf.Atan2(look.x,look.z)*Mathf.Rad2Deg*.75f;
+                // Keep the sphere tangent to the moving palm until the release keyframe.
+                placed=true;
             }else{
-                Phase=t<PalmStrike+.12f?"PALM_STRIKE":"FOLLOW_THROUGH";
-                float u=t-PalmStrike;
-                r=H.Lerp(ServeStrikeRight,ServeFollowRight,1f-Mathf.Pow(1f-Mathf.InverseLerp(PalmStrike,PalmStrike+.22f,t),2f));
-                r=H.Lerp(r,RightReady,Ease(2.05f,2.60f,t));l=LeftReady;
-                float contactLook=Mathf.Atan2(serveContact.y,new Vector2(serveContact.x,serveContact.z).magnitude)*Mathf.Rad2Deg+6f;
-                gaze=Mathf.Lerp(contactLook,0f,Ease(1.76f,2.40f,t));
-                yaw=Mathf.Lerp(Mathf.Atan2(serveContact.x,serveContact.z)*Mathf.Rad2Deg*.75f,0f,Ease(1.76f,2.40f,t));
-                // Upon sand contact stop the prop in place, rather than sliding indefinitely.
+                Phase=t<PalmRelease+.12f?"BALL_RELEASED":"FOLLOW_THROUGH";
+                float u=t-PalmRelease;
+                r=H.Lerp(ServeContactEndRight,ServeFollowRight,1f-Mathf.Pow(1f-Mathf.InverseLerp(PalmRelease,PalmRelease+.22f,t),2f));
+                r=H.Lerp(r,RightReady,Ease(2.12f,2.67f,t));l=LeftReady;
+                float contactLook=Mathf.Atan2(serveExit.y,new Vector2(serveExit.x,serveExit.z).magnitude)*Mathf.Rad2Deg+6f;
+                gaze=Mathf.Lerp(contactLook,0f,Ease(PalmRelease,2.47f,t));
+                yaw=Mathf.Lerp(Mathf.Atan2(serveExit.x,serveExit.z)*Mathf.Rad2Deg*.75f,0f,Ease(PalmRelease,2.47f,t));
+                // Free flight starts at the exact final contact pose, never at the earlier strike point.
                 float flight=Mathf.Min(u,serveLandTime);
-                at=serveContact+serveFlightVelocity*flight+new Vector3(0,-4.905f*flight*flight,0);placed=true;
+                at=serveExit+serveFlightVelocity*flight+new Vector3(0,-4.905f*flight*flight,0);placed=true;
             }
             ApplyPose(r,l,gaze,yaw);
-            if(!placed)at=ToFrame(rig.GetPalmSkinPoint("L",serveLeftSkin,out Vector3 normal)+normal*Radius);
+            if(t>=PalmStrike&&t<=PalmRelease)at=ToFrame(rig.GetPalmSkinPoint("R",serveRightSkin,out Vector3 contactNormal)+contactNormal*Radius);
+            else if(!placed)at=ToFrame(rig.GetPalmSkinPoint("L",serveLeftSkin,out Vector3 normal)+normal*Radius);
         }
         else if(mode==Gesture.Set)
         {
@@ -168,7 +182,7 @@ public sealed class VolleyballGesturePreview : MonoBehaviour
             ApplyPose(r,l,gaze);
         }
         ball.position=basePosition+baseRotation*at;
-        float spin=mode==Gesture.Serve?Mathf.Max(0,t-PalmStrike)*8f:t*40f;
+        float spin=mode==Gesture.Serve?5f*Mathf.InverseLerp(PalmStrike,PalmRelease,t)+Mathf.Max(0,t-PalmRelease)*8f:t*40f;
         ball.rotation=baseRotation*Quaternion.Euler(spin,25f+spin*.6f,10f);
     }
     Vector3 Flight(Vector3 contact,float t,Vector3 velocity)
