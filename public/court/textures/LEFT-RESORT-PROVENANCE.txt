@@ -1,0 +1,4 @@
+Palm and villa cutout assets generated using OpenAI ImageGen for Volleyball Trainer,
+inspired by the user's beachfront volleyball scene. No real villa identity or logo.
+Original transparent images converted to WebP with alpha preserved for fixed world props.
+Palm: 1024×1536. Villa: 1774×887. Cast shadows projected on sand from silhouettes.

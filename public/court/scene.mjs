@@ -11,6 +11,7 @@ import {SEA,SEA_VERTEX,SEA_FRAGMENT,seaMayBeVisible} from './sea-material.mjs';
 import {mountTraining} from './training-controls.mjs';
 import {netDetails,NET_MATERIALS,fabricPixels} from './net-detail.mjs';
 import {RESORT,RESORT_VERTEX,RESORT_FRAGMENT} from './resort-landscape.mjs';
+import {LEFT_FILES,LEFT_PROPS,propCorners} from './left-resort.mjs';
 let canvas=document.querySelector('canvas');
 const status=document.querySelector('#status');
 let renderer=null,software=null;
@@ -62,6 +63,32 @@ if(renderer){
   mesh.position.set((RESORT.left+RESORT.right)/2,(RESORT.bottom+RESORT.top)/2,-RESORT.depth);
   scene.add(mesh);canvas.dataset.resortMaterial='photo-world-webgl';
  },undefined,()=>{canvas.dataset.resortMaterial='unavailable';});
+}
+function leftAsset(name){return new URL('./court/textures/'+name,document.baseURI).href;}
+if(renderer){
+ const loader=new T.TextureLoader();
+ Promise.all(Object.entries(LEFT_FILES).map(async([name,file])=>[name,await loader.loadAsync(leftAsset(file))])).then(entries=>{
+  const textures=Object.fromEntries(entries);
+  for(const tex of Object.values(textures)){tex.colorSpace=T.SRGBColorSpace;tex.magFilter=T.LinearFilter;tex.minFilter=T.LinearMipmapLinearFilter;tex.anisotropy=Math.min(8,renderer.capabilities.getMaxAnisotropy());tex.needsUpdate=true;}
+  for(const p of LEFT_PROPS){
+   const source=textures[p.type],tex=source.clone();
+   if(p.mirror){tex.repeat.x=-1;tex.offset.x=1;}
+   tex.needsUpdate=true;
+   const obj=new T.Mesh(new T.PlaneGeometry(p.w,p.h),new T.MeshBasicMaterial({map:tex,transparent:true,alphaTest:.04,side:T.DoubleSide,depthWrite:true,fog:false,toneMapped:false}));
+   obj.position.set(p.x,p.h/2-.025,-p.z);obj.rotation.y=p.angle;scene.add(obj);
+   // Sun-projected alpha silhouette on the actual sand plane. Placement is
+   // independent of the camera and outside/alongside the free zone.
+   const vertices=propCorners(p,true).flatMap(([x,y,z])=>[x,y,-z]),geom=new T.BufferGeometry();
+   geom.setAttribute('position',new T.Float32BufferAttribute(vertices,3));
+   geom.setAttribute('uv',new T.Float32BufferAttribute(p.mirror?[1,0,0,0,0,1,1,1]:[0,0,1,0,1,1,0,1],2));
+   geom.setIndex([0,1,2,0,2,3]);
+   const shadow=new T.Mesh(geom,new T.ShaderMaterial({uniforms:{silhouette:{value:source},opacity:{value:p.type==='palm'?.28:.18}},vertexShader:`varying vec2 vUV;void main(){vUV=uv;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}`,fragmentShader:`uniform sampler2D silhouette;uniform float opacity;varying vec2 vUV;void main(){float a=texture2D(silhouette,vUV).a*opacity;if(a<.008)discard;gl_FragColor=vec4(.15,.16,.13,a);
+ #include <colorspace_fragment>
+}`,transparent:true,depthWrite:false,side:T.DoubleSide,toneMapped:false}));
+   shadow.renderOrder=1;scene.add(shadow);
+  }
+  canvas.dataset.leftScenery='photo-cutouts-webgl';
+ }).catch(()=>{canvas.dataset.leftScenery='unavailable';});
 }
 scene.add(new T.HemisphereLight('#e5f4ff','#ad977a',1.7));
 const sun=new T.DirectionalLight('#fff5de',2.25);sun.position.set(-10,20,-12);sun.castShadow=true;sun.shadow.mapSize.set(2048,2048);sun.shadow.bias=-.00015;sun.shadow.normalBias=.018;Object.assign(sun.shadow.camera,{left:-16,right:16,top:18,bottom:-18,near:1,far:55});scene.add(sun);
@@ -198,6 +225,7 @@ new ResizeObserver(resize).observe(canvas);
 rebuild('men');reset('overview');resize();
 if(software){
  loadSoftwareSand();
+ Promise.all(Object.entries(LEFT_FILES).map(([name,file])=>new Promise((resolve,reject)=>{const img=new Image();img.onload=()=>resolve([name,img]);img.onerror=reject;img.src=leftAsset(file);}))).then(entries=>{software.setLeftImages(Object.fromEntries(entries));canvas.dataset.leftScenery='photo-cutouts-cpu';drawSoftware();}).catch(()=>{canvas.dataset.leftScenery='unavailable';});
  const resort=new Image();resort.onload=()=>{try{software.setResortImage(resort);canvas.dataset.resortMaterial='photo-world-cpu';drawSoftware();}catch{canvas.dataset.resortMaterial='unavailable';}};
  resort.onerror=()=>{canvas.dataset.resortMaterial='unavailable';};resort.src=resortAsset;
  const photo=new Image();photo.onload=()=>{try{software.setSkyImage(photo);canvas.dataset.skyMaterial='photo-cpu';drawSoftware();}catch{canvas.dataset.skyMaterial='gradient-fallback';}};

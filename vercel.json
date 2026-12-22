@@ -6,7 +6,8 @@
       "feature/training-integrated-court": false,
       "feature/court-real-sea": false,
       "feature/court-real-net": false,
-      "feature/court-resort-horizon": false
+      "feature/court-resort-horizon": false,
+      "feature/court-palm-villa": false
     }
   },
   "buildCommand": "npm run build",
