@@ -16,7 +16,7 @@ public sealed class VolleyballGesturePreview : MonoBehaviour
     float serveLeftSkin,serveRightSkin,serveLandTime;
     float bumpSkinR,bumpSkinL;Vector3 bumpExit,bumpIncomingStart,bumpIncomingVelocity;
     const float BumpHit=1.20f,BumpRelease=1.27f;
-    const float SetHit=1.25f,SetRelease=1.32f;Vector3 setExit,setIncomingVelocity;
+    const float SetHit=1.25f,SetRelease=1.32f;Vector3 setExit,setIncomingVelocity;H setReleasePoseR,setReleasePoseL;
     public Vector3 SetBallCenter=>ball.position;
     public Vector3 BumpBallCenter=>ball.position;
     const float TossRelease=1.30f, PalmStrike=1.73f, PalmRelease=1.80f;
@@ -115,6 +115,12 @@ public sealed class VolleyballGesturePreview : MonoBehaviour
         if(gesture==Gesture.Set){
             setContact=new Vector3(0,.285f,.34f);
             setExit=setContact+new Vector3(0,.023f,.015f);
+            ApplyPose(SetR,SetL,0);
+            rig.FitSetFingerPads(basePosition+baseRotation*setContact,baseRotation,Radius,1f);
+            rig.CaptureSetTriangle(basePosition+baseRotation*setContact);
+            setReleasePoseR=SetReleaseR;setReleasePoseL=SetReleaseL;
+            ApplyPose(setReleasePoseR,setReleasePoseL,0);rig.ApplySetTriangle(1f);
+            MatchSetCenter(ref setReleasePoseR,ref setReleasePoseL,setExit,0);
             const float dt=.48f;
             setIncomingVelocity=(setContact-new Vector3(0,1.05f,2.2f)-new Vector3(0,-4.905f*dt*dt,0))/dt;
         }
@@ -160,6 +166,13 @@ public sealed class VolleyballGesturePreview : MonoBehaviour
         var width=(r-l);float half=width.magnitude*.5f;
         n=Vector3.ProjectOnPlane(n,width.normalized).normalized;
         return (r+l)*.5f+n*Mathf.Sqrt(Mathf.Max(.0001f,Radius*Radius-half*half));
+    }
+    void MatchSetCenter(ref H r,ref H l,Vector3 at,float gaze)
+    {
+        for(int i=0;i<2;i++){
+            r.wrist+=at-ToFrame(rig.SetTriangleCenter("R"));l.wrist+=at-ToFrame(rig.SetTriangleCenter("L"));
+            ApplyPose(r,l,gaze);rig.ApplySetTriangle(1f);
+        }
     }
     static float Ease(float a,float b,float t)=>Mathf.SmoothStep(0,1,Mathf.InverseLerp(a,b,t));
     static Vector3 Arc(Vector3 a,Vector3 b,float t,float height)=>Vector3.Lerp(a,b,t)+Vector3.up*(Mathf.Sin(Mathf.PI*t)*height);
@@ -213,18 +226,18 @@ public sealed class VolleyballGesturePreview : MonoBehaviour
         }
         else if(mode==Gesture.Set)
         {
-            float rise=Ease(.10f,.85f,t);
+            float rise=Ease(.10f,.72f,t);
             r=H.Lerp(RightReady,SetR,rise);l=H.Lerp(LeftReady,SetL,rise);
-            float fit=Ease(.35f,.88f,t),padRadius=Radius+.012f;
-            Vector3 fitCenter=setContact;
+            float fit=Ease(.22f,.72f,t);
+
             if(t<SetHit){
                 float u=Mathf.InverseLerp(0,SetHit,t)*.48f;
                 at=new Vector3(0,1.05f,2.2f)+setIncomingVelocity*u+new Vector3(0,-4.905f*u*u,0);
                 Phase=t<.85f?"HANDS_RISE":"TRIANGLE";
-                padRadius=Mathf.Lerp(Radius+.014f,Radius,Ease(1.13f,SetHit,t));
+
                 gaze=Mathf.Atan2(at.y,new Vector2(at.x,at.z).magnitude)*Mathf.Rad2Deg+2f;
             }else if(t<=SetRelease){
-                Phase="FINGERTIP_SET";fit=1;padRadius=Radius;
+                Phase="FINGERTIP_SET";fit=1;
                 float u=Mathf.InverseLerp(SetHit,SetRelease,t);
                 if(u<.36f){
                     float dip=u/.36f;r=H.Lerp(SetR,SetCushionR,dip);l=H.Lerp(SetL,SetCushionL,dip);
@@ -233,19 +246,23 @@ public sealed class VolleyballGesturePreview : MonoBehaviour
                     float push=(u-.36f)/.64f;r=H.Lerp(SetCushionR,SetReleaseR,push);l=H.Lerp(SetCushionL,SetReleaseL,push);
                     at=Vector3.Lerp(setContact+new Vector3(0,-.008f,-.003f),setExit,push);
                 }
-                fitCenter=at;gaze=Mathf.Atan2(at.y,new Vector2(at.x,at.z).magnitude)*Mathf.Rad2Deg+2f;
+                gaze=Mathf.Atan2(at.y,new Vector2(at.x,at.z).magnitude)*Mathf.Rad2Deg+2f;
             }else{
                 Phase=t<SetRelease+.15f?"SET_RELEASED":"FOLLOW_THROUGH";
                 float extend=Ease(SetRelease,SetRelease+.16f,t);
-                r=H.Lerp(SetReleaseR,SetOutR,extend);l=H.Lerp(SetReleaseL,SetOutL,extend);
+                r=H.Lerp(setReleasePoseR,SetOutR,extend);l=H.Lerp(setReleasePoseL,SetOutL,extend);
                 float recover=Ease(1.65f,2.20f,t);
                 r=H.Lerp(r,RightReady,recover);l=H.Lerp(l,LeftReady,recover);
-                fit=1-Ease(SetRelease,SetRelease+.09f,t);fitCenter=setExit;padRadius=Radius+.01f*extend;
+                fit=1-Ease(1.65f,2.20f,t);
                 at=Flight(setExit,t-SetRelease,new Vector3(0,5.25f,3.8f));
                 gaze=Mathf.Lerp(43f,0f,Ease(1.48f,2.40f,t));
             }
             ApplyPose(r,l,gaze);
-            rig.FitSetFingerPads(basePosition+baseRotation*fitCenter,baseRotation,padRadius,fit);
+            rig.ApplySetTriangle(fit);
+            if(t>=SetHit&&t<=SetRelease){
+                // Rotate both whole wrists around their cached sphere center; fingers stay fixed.
+                MatchSetCenter(ref r,ref l,at,gaze);
+            }
         }
         else
         {

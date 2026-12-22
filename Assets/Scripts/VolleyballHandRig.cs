@@ -122,9 +122,9 @@ public sealed class VolleyballHandRig : MonoBehaviour
     // The remaining fingers retain the relaxed hand pose, without grabbing.
     public static Vector3 SetPadRadial(string digit,float side)
     {
-        if(digit=="thumb")return new Vector3(side*.030f,-.091f,-.050f).normalized;
-        if(digit=="f_index")return new Vector3(side*.066f,-.030f,-.078f).normalized;
-        return new Vector3(side*.090f,.012f,-.056f).normalized;
+        if(digit=="thumb")return new Vector3(side*.018f,-.097f,-.038f).normalized;
+        if(digit=="f_index")return new Vector3(side*.048f,.047f,-.083f).normalized;
+        return new Vector3(side*.09f,.020f,.055f).normalized;
     }
     static float SetPadLength(string digit)=>digit=="thumb"?.011f:.012f;
     // Calibrated against the baked high-detail fingertip skin (about 10 mm from bone center).
@@ -141,15 +141,17 @@ public sealed class VolleyballHandRig : MonoBehaviour
             foreach(string digit in new[]{"thumb","f_index","f_middle"}){
                 Transform a=map[digit+".01."+side],b=map[digit+".02."+side],c=map[digit+".03."+side];
                 Vector3 target=center+frame*SetPadRadial(digit,sign)*radius;
+                // The straight index is one edge of the triangle; no curling at the last two joints.
+                if(digit=="f_index"){Vector3 straight=(b.position-a.position).normalized;b.rotation=Quaternion.FromToRotation(c.position-b.position,straight)*b.rotation;c.rotation=Quaternion.FromToRotation(c.up,straight)*c.rotation;}
                 Vector3 root=a.position,d1=b.position-root,d2=c.position-b.position,d3=c.up.normalized;
                 Quaternion ar=a.rotation,br=b.rotation,cr=c.rotation;
                 Vector3 Hinge(Vector3 d){var h=Vector3.Cross(d.normalized,palm);return h.sqrMagnitude>.0001f?h.normalized:frame*Vector3.right;}
                 Vector3 h1=Hinge(d1),h2=Hinge(d2),h3=Hinge(d3);
                 bool thumb=digit=="thumb";
-                float spreadMax=thumb?34f:19f;
+                bool index=digit=="f_index";float spreadMax=thumb?34f:index?28f:19f;
                 float[] lo={-spreadMax,-8f,0f,0f};
-                float[] hi={spreadMax,thumb?40f:35f,thumb?36f:34f,thumb?23f:24f};
-                float[] v={0f,4f,5f,3f};
+                float[] hi={spreadMax,thumb?40f:index?25f:35f,thumb?36f:index?2f:34f,thumb?23f:index?2f:24f};
+                float[] v={0f,4f,index?0f:5f,index?0f:3f};
                 void Evaluate(float[] q,out Quaternion qa,out Quaternion qb,out Quaternion qc,out Vector3 pad)
                 {
                     Quaternion spread=Quaternion.AngleAxis(q[0],palm);
@@ -188,6 +190,24 @@ public sealed class VolleyballHandRig : MonoBehaviour
             }
         }
     }
+    // Snapshot one hand-local finger shape. Wrist and arm motion no longer
+    // refits each digit while the incoming ball moves toward the triangle.
+    readonly Dictionary<Transform,Quaternion> setTriangle=new Dictionary<Transform,Quaternion>();
+    Vector3 setCenterR,setCenterL;
+    public void CaptureSetTriangle(Vector3 center)
+    {
+        setTriangle.Clear();
+        foreach(string side in new[]{"R","L"})foreach(string digit in new[]{"thumb","f_index","f_middle","f_ring","f_pinky"})
+            for(int j=1;j<=3;j++){var b=map[digit+".0"+j+"."+side];setTriangle[b]=b.localRotation;}
+        setCenterR=map["hand.R.control"].InverseTransformPoint(center);
+        setCenterL=map["hand.L.control"].InverseTransformPoint(center);
+    }
+    public void ApplySetTriangle(float weight)
+    {
+        foreach(var kv in setTriangle)kv.Key.localRotation=Quaternion.Slerp(kv.Key.localRotation,kv.Value,weight);
+    }
+    public Vector3 SetTriangleCenter(string side)=>map["hand."+side+".control"].TransformPoint(side=="R"?setCenterR:setCenterL);
+    public Quaternion FingerLocalRotation(string bone)=>map[bone].localRotation;
     // Diagnostic anatomical pad location (bone-based thickness estimate, not a sensor).
     public Vector3 GetSetPad(string side,string digit,Vector3 center)
     {
