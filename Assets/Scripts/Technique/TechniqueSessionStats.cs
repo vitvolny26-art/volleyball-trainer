@@ -56,6 +56,24 @@ namespace VolleyballTrainer.Technique
             return result;
         }
 
+        public static string ErrorDisplayName(TechniqueError error)
+        {
+            switch(error)
+            {
+                case TechniqueError.HandsSeparated: return "Руки разошлись в момент контакта";
+                case TechniqueError.ContactTooHigh: return "Точка контакта слишком высокая";
+                case TechniqueError.ContactTooLow: return "Точка контакта слишком низкая";
+                case TechniqueError.PlatformTooVertical: return "Платформа слишком вертикальная";
+                case TechniqueError.ContactTooLate: return "Контакт выполнен поздно";
+                case TechniqueError.ContactTooEarly: return "Замах начался слишком рано";
+                case TechniqueError.InsufficientSquat: return "Недостаточный присед";
+                case TechniqueError.ContactOutsideForearms: return "Контакт выполнен не предплечьями";
+                case TechniqueError.ExcessiveArmSwing: return "Слишком сильный мах руками";
+                case TechniqueError.TrackingLowConfidence: return "Камера плохо видела движение";
+                default: return "Не выявлена";
+            }
+        }
+
         public string BuildSummary()
         {
             if (evaluations.Count == 0)
@@ -82,7 +100,7 @@ namespace VolleyballTrainer.Technique
             builder.AppendLine($"Средняя скорость руки: {speed / evaluations.Count:0.00} м/с");
             builder.AppendLine($"Средний присед: {squat / evaluations.Count:0.00} м");
             builder.Append("Главная ошибка: ");
-            builder.Append(common == TechniqueError.None ? "не выявлена" : common.ToString());
+            builder.Append(ErrorDisplayName(common));
             return builder.ToString();
         }
     }
