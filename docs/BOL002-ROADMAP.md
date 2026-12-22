@@ -14,8 +14,9 @@
 4. **BOL002.4 — float serve**: seeded deterministic wobble для мяча с малым spin. Реализовано как первый прототип.
 5. **BOL002.5 — интегратор**: fixed timestep, без зависимости от renderer. Реализовано.
 6. **BOL002.6 — contact solver**: swept sphere/capsule, скорость поверхности рук и импульс контакта. Реализован первый moving-platform solver.
-7. **BOL002.7 — Unity adapter**: `BallIntegrator.cs`, `VolleyballAerodynamics.cs`, NUnit EditMode tests. Ожидает Unity-проект.
-8. **BOL002.8 — calibration**: сравнение траекторий с видео реальных float/topspin/serve и подбор `Cd/Cl`.
+7. **BOL002.7 — net solver**: пересечение плоскости сетки, высота, антенны, restitution и боковое трение. Реализован первый solver отскока.
+8. **BOL002.8 — Unity adapter**: `BallIntegrator.cs`, `VolleyballAerodynamics.cs`, NUnit EditMode tests. Ожидает Unity-проект.
+9. **BOL002.9 — calibration**: сравнение траекторий с видео реальных float/topspin/serve и подбор `Cd/Cl`.
 
 ## Источники и решения
 
