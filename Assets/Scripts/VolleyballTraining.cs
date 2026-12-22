@@ -509,6 +509,23 @@ public sealed class VolleyballTraining : MonoBehaviour
         GUI.Label(new Rect(x+12,235,panelWidth-24,31),tier,helpText);
         GUI.Label(new Rect(x+12,278,panelWidth-24,22),"H — скрыть · Tab — освободить курсор",small);
     }
+    void DrawTechniqueFeedback(float top)
+    {
+        float panelWidth=335f;
+        GUI.Box(new Rect(16,top,panelWidth,112),"");
+        GUI.Label(new Rect(27,top+6,panelWidth-22,22),"ТЕХНИКА",title);
+        var feedback=lastTechniqueEvaluation.Feedback;
+        if(!feedback.IsEvaluable){
+            GUI.Label(new Rect(27,top+31,panelWidth-22,22),"Оценка: недостаточно данных",label);
+            GUI.Label(new Rect(27,top+57,panelWidth-22,40),feedback.Message,helpText);
+            return;
+        }
+        string status=feedback.PrimaryError==VolleyballTrainer.Technique.TechniqueError.None
+            ?"✓ Техника выглядит корректно"
+            :"Ошибка: "+feedback.Message;
+        GUI.Label(new Rect(27,top+31,panelWidth-22,24),status,label);
+        GUI.Label(new Rect(27,top+57,panelWidth-22,42),"Исправление: "+feedback.Correction,helpText);
+    }
     void OnGUI(){
         if(title==null){title=new GUIStyle(GUI.skin.label){fontSize=22,fontStyle=FontStyle.Bold};title.normal.textColor=Color.white;label=new GUIStyle(GUI.skin.label){fontSize=14};label.normal.textColor=Color.white;large=new GUIStyle(GUI.skin.label){fontSize=32,fontStyle=FontStyle.Bold};large.normal.textColor=Color.white;small=new GUIStyle(GUI.skin.label){fontSize=12};small.normal.textColor=Color.white;helpText=new GUIStyle(GUI.skin.label){fontSize=14,wordWrap=true};helpText.normal.textColor=Color.white;helpButton=new GUIStyle(GUI.skin.button);Font f=Resources.Load<Font>("Fonts/NotoSans-Regular");if(f!=null){title.font=label.font=large.font=small.font=helpText.font=helpButton.font=f;}}
         float width=350,scale=Mathf.Clamp(Screen.width/1600f,.85f,1.15f);Matrix4x4 old=GUI.matrix;GUI.matrix=Matrix4x4.TRS(Vector3.zero,Quaternion.identity,new Vector3(scale,scale,1));
@@ -533,6 +550,8 @@ public sealed class VolleyballTraining : MonoBehaviour
             if((State==Round.Feedback||State==Round.Completed)&&GUI.Button(new Rect(28,y+120,220,30),
                 State==Round.Completed?"Повторить урок":"Следующее действие",helpButton))NextAction();
             GUI.Label(new Rect(28,y+154,320,20),"F1–F3 сложность · Enter повтор",small);
+            if(Lesson==G.Bump&&(State==Round.Feedback||State==Round.Completed)&&hasTechniqueEvaluation)
+                DrawTechniqueFeedback(y+184);
         }
         if(TrainingActive)DrawHelp(scale);
         if(TrainingActive){GUI.color=Color.white;float cx=Screen.width/scale*.5f,cy=Screen.height/scale*.5f;GUI.DrawTexture(new Rect(cx-6,cy,12,1),Texture2D.whiteTexture);GUI.DrawTexture(new Rect(cx,cy-6,1,12),Texture2D.whiteTexture);}
