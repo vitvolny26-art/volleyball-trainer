@@ -197,6 +197,8 @@ public sealed class VolleyballTraining : MonoBehaviour
     public bool TrainingActive=>State!=Round.Menu;
     float clock,feedback,pressTime,heldTime,handsRaisedAt,releaseAt,contactAt,cue,receiverStart,receiverEnd,windup,window;
     bool pressed,charging,handsReady,validContact,plannedSuccess;
+    TechniqueEvaluation lastTechniqueEvaluation;
+    bool hasTechniqueEvaluation;
     int attempts;
     Vector3 earlyAim,actualContact,impactBall,flightEnd,tossStart,opponentStrike;
     LessonFlight incoming,flight;
@@ -391,6 +393,26 @@ public sealed class VolleyballTraining : MonoBehaviour
         bool positioned=Lesson==G.Serve?Mathf.Abs(player.transform.position.x)<=4.0f&&Sign*player.transform.position.z<=-8f:
             Vector3.Distance(preview.TrainingContact,actualContact)<=PositionTolerance(Difficulty);
         validContact=inTime&&positioned&&handsReady&&(Lesson!=G.Bump||contactAt-handsRaisedAt>=.20f);
+        hasTechniqueEvaluation=false;
+        if(Lesson==G.Bump){
+            var contactEvent=new VolleyballTrainer.Technique.TechniqueContactEvent{
+                action=VolleyballTrainer.Technique.TechniqueAction.ForearmPass,
+                timestamp=Time.timeAsDouble,
+                ballPosition=preview.TrainingContact,
+                ballVelocity=Vector3.zero,
+                handPosition=preview.TrainingContact,
+                handVelocity=eyes.forward*Mathf.Lerp(.25f,2.5f,Power),
+                handNormal=eyes.forward,
+                contactHeight=preview.TrainingContact.y,
+                timingErrorSeconds=TimingError,
+                squatDepth=0f,
+                confidence=1f,
+                contactDetected=validContact,
+                contactOnForearms=handsReady
+            };
+            lastTechniqueEvaluation=VolleyballTrainer.Technique.TechniqueContactEvaluator.EvaluateForearmPass(contactEvent);
+            hasTechniqueEvaluation=true;
+        }
         // Hold duration alters launch velocity; gaze determines yaw and elevation.
         Vector3 dir=Vector3.ProjectOnPlane(eyes.forward,Vector3.up).normalized;if(dir.sqrMagnitude<.01f)dir=player.transform.forward;
         if(validContact){
@@ -424,6 +446,9 @@ public sealed class VolleyballTraining : MonoBehaviour
         plannedSuccess=validContact&&(!netPath.HitMesh||Lesson!=G.Serve&&netPath.Contacts[0].time>resultTime)&&side&&Mathf.Abs(flightEnd.x)<=4f&&zone&&(Lesson==G.Serve?netPath.CrossedAboveNet(Sign):flightEnd.y>2.3f);
         if(netPath.HitNet)Message=plannedSuccess?"Касание сетки — мяч в цели!":netPath.HitMesh?"Отскок от сетки":"Касание края сетки";
         else if(validContact)Message=plannedSuccess?"Точно в цель!":!side||Mathf.Abs(flightEnd.x)>4f?"Аут / неверная сторона":"Мимо целевой зоны";
+        if(Lesson==G.Bump&&hasTechniqueEvaluation&&lastTechniqueEvaluation.Feedback.IsEvaluable&&
+            lastTechniqueEvaluation.Feedback.PrimaryError!=VolleyballTrainer.Technique.TechniqueError.None)
+            Message += " · " + lastTechniqueEvaluation.Feedback.Message;
         flightClock=0;State=Round.Flight;
     }
     LessonFlight MakeHitFlight(Vector3 origin,Vector3 direction,float power){
