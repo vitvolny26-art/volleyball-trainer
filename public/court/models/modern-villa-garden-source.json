@@ -52,5 +52,23 @@
     "external masonry stairs and lounge furniture",
     "17 terrain-aligned shrub groups plus planted retaining beds"
   ],
-  "previous_neural_asset": "superseded by orthogonal model; no rounded or warped neural surfaces in active scene"
+  "previous_neural_asset": "superseded by orthogonal model; no rounded or warped neural surfaces in active scene",
+  "material_refinement": {
+    "method": "CPU reference-derived texture quilting, palette matching and baked lighting; StableGen not executed (no suitable GPU)",
+    "reference_sha256": [
+      "c5308d9d9d80a0b5324c380a7333268888021375e1f12775d958f362dc2ffd23",
+      "2e862ef8197a0a9c587c72f76f7c14a119854e17a4615ac14ec4e4c11177c3da"
+    ],
+    "hill_texture_px": [
+      2048,
+      4096
+    ],
+    "ground_textures_replaced": 3,
+    "glazing_palette_matches": 7,
+    "leaf_scale": 1.44,
+    "canopy_mesh_groups": 7,
+    "soft_terrain_shadow_samples": 9,
+    "architecture_and_terrain_geometry_unchanged": true,
+    "total_triangles": 151128
+  }
 }
