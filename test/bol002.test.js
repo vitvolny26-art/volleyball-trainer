@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import {BALL,createBall,dragCoefficient,aerodynamicForces,stepBall,collideBallWithPlatform,collideBallWithNet} from '../src/physics/bol002.js';
+import {BALL,createBall,dragCoefficient,aerodynamicForces,stepBall,collideBallWithPlatform,collideBallWithNet,applyContactProfile} from '../src/physics/bol002.js';
 
 test('BOL002 uses official-scale SI ball constants',()=>{assert.equal(BALL.mass,.270);assert.equal(BALL.radius,.105);});
 test('drag coefficient changes through drag crisis',()=>{assert.ok(dragCoefficient(5)>.45);assert.ok(dragCoefficient(25)<.2);});
@@ -27,4 +27,9 @@ test('ball above net or outside antennas passes without net collision',()=>{
  const wide=createBall({position:{x:5,y:2,z:-.12},velocity:{x:0,y:0,z:8}});
  assert.equal(collideBallWithNet(high,{height:2.43,halfWidth:4.25},1/60).hit,false);
  assert.equal(collideBallWithNet(wide,{height:2.43,halfWidth:4.25},1/60).hit,false);
+});
+test('contact profiles produce different training outputs',()=>{
+ const state=createBall({velocity:{x:0,y:-4,z:0}}), contact={normal:{x:0,y:1,z:0},velocity:{x:0,y:0,z:0},spin:{x:0,y:0,z:20}};
+ const bump=applyContactProfile(state,contact,'BUMP'), set=applyContactProfile(state,contact,'SET'), serve=applyContactProfile(state,contact,'SERVE');
+ assert.ok(serve.velocity.y>set.velocity.y);assert.ok(set.velocity.y>bump.velocity.y);assert.ok(serve.angularVelocity.z>set.angularVelocity.z);assert.throws(()=>applyContactProfile(state,contact,'UNKNOWN'),RangeError);
 });
