@@ -24,7 +24,13 @@ public sealed class VolleyballGesturePreview : MonoBehaviour
     public Vector3 ServeBallCenter=>ball.position;
     Gesture mode;
     float elapsed;
-    bool active,paused;
+    bool active,paused,manualTraining;
+    public bool TrainingOwnsInput{get;set;}
+    public static float TrainingHit(Gesture g)=>g==Gesture.Serve?PalmStrike:g==Gesture.Set?SetHit:BumpHit;
+    public static float TrainingRelease(Gesture g)=>g==Gesture.Serve?PalmRelease:g==Gesture.Set?SetRelease:BumpRelease;
+    public Vector3 TrainingContact=>basePosition+baseRotation*(mode==Gesture.Serve?serveContact:mode==Gesture.Set?setContact:bumpContact);
+    public Vector3 TrainingExit=>basePosition+baseRotation*(mode==Gesture.Serve?serveExit:mode==Gesture.Set?setExit:bumpExit);
+    public Transform TrainingBall=>ball;
     public Gesture Current => mode;
     public float Elapsed => elapsed;
     public bool Active => active;
@@ -65,6 +71,7 @@ public sealed class VolleyballGesturePreview : MonoBehaviour
     void Update()
     {
         var k=Keyboard.current;if(k==null)return;
+        if(TrainingOwnsInput){if(!manualTraining&&active){if(k.escapeKey.wasPressedThisFrame)StopPreview();if(k.spaceKey.wasPressedThisFrame)paused=!paused;}return;}
         if(k.digit1Key.wasPressedThisFrame||k.numpad1Key.wasPressedThisFrame)Play(Gesture.Serve);
         if(k.digit2Key.wasPressedThisFrame||k.numpad2Key.wasPressedThisFrame)Play(Gesture.Set);
         if(k.digit3Key.wasPressedThisFrame||k.numpad3Key.wasPressedThisFrame)Play(Gesture.Bump);
@@ -73,19 +80,23 @@ public sealed class VolleyballGesturePreview : MonoBehaviour
     }
     void LateUpdate()
     {
-        if(!active)return;
+        if(!active||manualTraining)return;
         // The user can leave a preview at any time using their normal movement.
         if(Vector3.Distance(transform.position,bodyPosition)>.16f||Quaternion.Angle(transform.rotation,bodyRotation)>5f){StopPreview();return;}
         if(!paused)elapsed+=Time.deltaTime;
         ApplySample(elapsed);
         if(elapsed>Duration(mode)+.02f)StopPreview();
     }
-    public void Play(Gesture gesture){Begin(gesture);paused=false;elapsed=0;}
+    public void Play(Gesture gesture){manualTraining=false;Begin(gesture);paused=false;elapsed=0;}
+    public void BeginTraining(Gesture gesture){if(active)StopPreview();manualTraining=true;Begin(gesture);paused=true;}
+    public void AdvanceTraining(float seconds){if(!manualTraining||!active)return;basePosition=eyes.position;baseRotation=transform.rotation;elapsed=Mathf.Clamp(seconds,0,Duration(mode));ApplySample(elapsed);}
+    public void SetTrainingBall(Vector3 position,Quaternion rotation){if(!ball)return;ball.gameObject.SetActive(true);ball.SetPositionAndRotation(position,rotation);}
+    public void HideTrainingBall(){if(ball)ball.gameObject.SetActive(false);}
     // Deterministic timeline sample for lesson previews and later scrubbing.
-    public void Sample(Gesture gesture,float seconds){Begin(gesture);paused=true;elapsed=Mathf.Clamp(seconds,0,Duration(gesture));ApplySample(elapsed);}
+    public void Sample(Gesture gesture,float seconds){manualTraining=false;Begin(gesture);paused=true;elapsed=Mathf.Clamp(seconds,0,Duration(gesture));ApplySample(elapsed);}
     public void StopPreview()
     {
-        if(!active)return;active=false;paused=false;eyes.localRotation=baseLocalRotation;
+        if(!active)return;active=false;paused=false;if(!manualTraining)eyes.localRotation=baseLocalRotation;manualTraining=false;
         rig.transform.localPosition=anchorOffset;rig.transform.localRotation=anchorRotation;rig.SetReadyPose();ball.gameObject.SetActive(false);Phase="READY";
     }
     void OnDisable(){if(active&&rig&&eyes&&ball)StopPreview();}
@@ -140,7 +151,7 @@ public sealed class VolleyballGesturePreview : MonoBehaviour
     Vector3 ToFrame(Vector3 world)=>Quaternion.Inverse(baseRotation)*(world-basePosition);
     void ApplyPose(H right,H left,float tiltUp,float yaw=0,float platformGrip=0)
     {
-        eyes.localRotation=Quaternion.identity*Quaternion.Euler(-tiltUp,yaw,0);
+        if(!manualTraining)eyes.localRotation=Quaternion.identity*Quaternion.Euler(-tiltUp,yaw,0);
         // Compensate for preview gaze tilt: shoulders stay in the original eye/body frame.
         rig.transform.SetPositionAndRotation(basePosition+baseRotation*anchorOffset,baseRotation*anchorRotation);
         rig.PoseDetailed(right,left,basePosition,baseRotation,platformGrip);

@@ -10,6 +10,10 @@ public sealed class CourtPlayer : MonoBehaviour
     CharacterController controller;
     float pitch, vertical;
     bool farSide;
+    public bool LessonActive{get;set;}
+    public bool LessonUiCursor{get;set;}
+    public bool FarSide=>farSide;
+    public void SetLessonStation(bool far,float distance){SetSide(far);controller.enabled=false;transform.position=new Vector3(0,.02f,far?distance:-distance);controller.enabled=true;}
 
     void Awake() { controller = GetComponent<CharacterController>(); }
     void Start() { SetSide(false); }
@@ -25,11 +29,11 @@ public sealed class CourtPlayer : MonoBehaviour
     void Update()
     {
         var keyboard = Keyboard.current; var mouse = Mouse.current;
-        if (keyboard == null) return;
+        if (keyboard == null || LessonUiCursor) return;
         if (keyboard.escapeKey.wasPressedThisFrame) { Cursor.lockState = CursorLockMode.None; Cursor.visible = true; }
-        if (keyboard.fKey.wasPressedThisFrame) SetSide(!farSide);
-        if (mouse != null && mouse.leftButton.wasPressedThisFrame) { Cursor.lockState = CursorLockMode.Locked; Cursor.visible = false; }
-        if (mouse != null && Cursor.lockState == CursorLockMode.Locked)
+        if (keyboard.fKey.wasPressedThisFrame&&!LessonActive) SetSide(!farSide);
+        if (!LessonUiCursor && mouse != null && mouse.leftButton.wasPressedThisFrame) { Cursor.lockState = CursorLockMode.Locked; Cursor.visible = false; }
+        if (!LessonUiCursor && mouse != null && Cursor.lockState == CursorLockMode.Locked)
         {
             var look = mouse.delta.ReadValue() * mouseSensitivity;
             transform.Rotate(0, look.x, 0);
