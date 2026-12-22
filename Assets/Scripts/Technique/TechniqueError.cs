@@ -16,7 +16,12 @@ namespace VolleyballTrainer.Technique
         SetHandsTooLow,
         SetHandsTooSeparated,
         SetHandsAsymmetric,
-        SetContactOnPalms
+        SetContactOnPalms,
+        AttackContactTooLow,
+        AttackElbowTooLow,
+        AttackWristBehind,
+        AttackSwingTooSlow,
+        AttackNoFollowThrough
     }
 
     public readonly struct TechniqueFeedback
