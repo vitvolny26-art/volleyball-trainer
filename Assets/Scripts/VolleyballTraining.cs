@@ -402,7 +402,7 @@ public sealed class VolleyballTraining : MonoBehaviour
                 ballVelocity=Vector3.zero,
                 handPosition=preview.TrainingContact,
                 handVelocity=eyes.forward*Mathf.Lerp(.25f,2.5f,Power),
-                handNormal=eyes.forward,
+                handNormal=Vector3.up,
                 contactHeight=preview.TrainingContact.y,
                 timingErrorSeconds=TimingError,
                 squatDepth=0f,
