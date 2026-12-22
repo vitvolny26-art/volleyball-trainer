@@ -6,22 +6,26 @@ import {MeshoptDecoder} from 'three/addons/libs/meshopt_decoder.module.js';
 import * as T from 'three';
 import {HORIZON,horizonMesh,horizonUV} from '../public/court/distant-horizon.mjs';
 import {clipTextured,rasterTriangle,textureMaterial} from '../public/court/scan-renderer.mjs';
-test('modern villa is a true textured 3D mesh outside the playing zone, no palms or high-rises and no legacy fallback',async()=>{
+test('architectural villa uses straight metric volumes, textured facades, horizontal pool and embedded retaining walls',async()=>{
  globalThis.self=globalThis;globalThis.createImageBitmap=async()=>({width:1,height:1,close(){}});
  const root=new URL('../public/court/models/',import.meta.url),meta=JSON.parse(readFileSync(new URL('modern-villa-garden-source.json',root),'utf8')),b=readFileSync(new URL('modern-villa-garden.glb',root));
- assert.equal(meta.palms,0);assert.equal(meta.highrise_tiles,0);assert.match(meta.source_model,/TripoSR/);assert.equal(meta.texture_resolution,2048);
+ assert.equal(meta.palms,0);assert.equal(meta.highrise_tiles,0);assert.match(meta.source_model,/architectural mesh/);assert.equal(meta.placement.rotation_relative_to_court_degrees,90);
  assert.equal(b.toString('ascii',0,4),'glTF');assert.equal(b.readUInt32LE(4),2);assert.ok(b.length<12_000_000);
  const gltf=await new GLTFLoader().setMeshoptDecoder(MeshoptDecoder).parseAsync(b.buffer.slice(b.byteOffset,b.byteOffset+b.byteLength),'');
- gltf.scene.updateMatrixWorld(true);let tris=0,neural=0,meshes=0,verts=0,villas=0,hills=0,hillTris=0,foundationTop=0,foundationTris=0;
+ gltf.scene.updateMatrixWorld(true);let tris=0,architecture=0,meshes=0,verts=0,hills=0,hillTris=0,pool=0,poolTop=-Infinity,foundations=0,glass=0;
+ const groups=new Set(),vec=new T.Vector3(),pv=new T.Vector3();
  gltf.scene.traverse(n=>{if(!n.isMesh)return;meshes++;const p=n.geometry.getAttribute('position'),uv=n.geometry.getAttribute('uv'),normal=n.geometry.getAttribute('normal');
-  assert.doesNotMatch(n.name,/^(Coast|Palm|Garden_foliage|Vegetation_ground_shadows)/);
+  assert.doesNotMatch(n.name,/^(Coast|Palm|Garden_foliage|Vegetation_ground_shadows|Villa_neural|Level_villa_foundation)/);
   assert.ok(p.count&&(!n.material.map||uv?.count),n.name);const count=(n.geometry.index?.count??p.count)/3;tris+=count;
-  if(n.name.startsWith('Villa_neural')){villas++;neural+=count;assert.ok(normal?.count&&n.material.isMeshStandardMaterial&&n.material.map);const bounds=new T.Box3().setFromObject(n,true);assert.ok(bounds.max.z<=-26.8&&bounds.min.z<=-44.8&&bounds.min.y>=3.05&&bounds.max.y<12);const forward=new T.Vector3(0,0,1).applyQuaternion(n.quaternion);assert.ok(forward.x>.98);const q0=new T.Quaternion(0,Math.SQRT1_2,0,Math.SQRT1_2);const localNormal=new T.Vector3(-meta.leveling.raw_plane_slopes[0],1,meta.leveling.raw_plane_slopes[1]).normalize().applyQuaternion(q0.invert());assert.ok(localNormal.applyQuaternion(n.quaternion).distanceTo(new T.Vector3(0,1,0))<1e-6);}
-  if(n.name.startsWith('Hillside_terrain')){hills++;hillTris+=count;const bounds=new T.Box3().setFromObject(n);assert.ok(bounds.max.z<=-13.3&&bounds.max.x<=12.0&&bounds.max.y>6);}
-  if(n.material.name.includes('Horizontal warm stone terrace')){foundationTop++;for(let i=0;i<p.count;i++){const vv=new T.Vector3().fromBufferAttribute(p,i).applyMatrix4(n.matrixWorld);assert.ok(Math.abs(vv.y-meta.leveling.support_plane_y_m)<1e-5);}}if(n.material.name.includes('stone terrace')||n.material.name.includes('Stone retaining wall'))foundationTris+=count;
-  const v=new T.Vector3();for(let i=0;i<p.count;i++){v.fromBufferAttribute(p,i).applyMatrix4(n.matrixWorld);assert.ok(v.x<=-9||Math.abs(v.z)>=13,n.name+' '+JSON.stringify(v.toArray()));assert.ok(Number.isFinite(v.y)&&Number.isFinite(v.z));verts++;}
+  const mat=n.material.name??'',parent=n.parent?.name??'',name=n.name;
+  if(name.startsWith('Architectural')||parent.startsWith('Architectural')){architecture+=count;groups.add(parent.startsWith('Architectural')?parent:name);assert.ok(normal?.count&&n.material.isMeshStandardMaterial);const bounds=new T.Box3().setFromObject(n,true);assert.ok(bounds.max.z<-20&&bounds.min.z>-50&&bounds.min.y>1.5&&bounds.max.y<12,name+JSON.stringify(bounds));}
+  if(mat.includes('photographically textured glazing')){glass++;assert.ok(n.material.map);}
+  if(mat==='Villa infinity pool water'){pool++;assert.ok(n.material.map);for(let i=0;i<p.count;i++){vec.fromBufferAttribute(p,i).applyMatrix4(n.matrixWorld);poolTop=Math.max(poolTop,vec.y);}}
+  if(name.includes('foundation')||parent.includes('foundation')){foundations++;const ys=new Map();for(let i=0;i<p.count;i++){vec.fromBufferAttribute(p,i).applyMatrix4(n.matrixWorld);pv.fromBufferAttribute(normal,i);if(pv.y>.99){let k=Math.round(vec.y*1000);ys.set(k,(ys.get(k)??0)+1)}}assert.ok(ys.size>0);}
+  if(name.startsWith('Hillside_terrain')){hills++;hillTris+=count;const bounds=new T.Box3().setFromObject(n);assert.ok(bounds.max.z<=-13.3&&bounds.max.x<=12.0&&bounds.max.y>6);}
+  for(let i=0;i<p.count;i++){vec.fromBufferAttribute(p,i).applyMatrix4(n.matrixWorld);assert.ok(vec.x<=-9||Math.abs(vec.z)>=13,name+' '+JSON.stringify(vec.toArray()));assert.ok(Number.isFinite(vec.y)&&Number.isFinite(vec.z));verts++;}
  });
- assert.equal(foundationTop,1);assert.equal(foundationTris,meta.leveling.foundation_triangles);assert.ok(meta.leveling.corrected_plane_slopes.every(s=>Math.abs(s)<.001));assert.equal(villas,1);assert.equal(hills,1);assert.equal(hillTris,meta.hill_triangles);assert.equal(neural,meta.villa_triangles);assert.equal(tris,meta.triangles);assert.ok(meshes>villas&&verts>20000);
+ assert.equal(pool,1);assert.ok(Math.abs(poolTop-meta.building_levels.pool_water_top_m)<1e-5);assert.ok(glass>=8&&foundations>=2);assert.equal(groups.size,meta.architectural_mesh_groups);assert.equal(hills,1);assert.equal(hillTris,meta.hill_triangles);assert.equal(architecture,meta.villa_triangles);assert.equal(tris,meta.triangles);assert.ok(meshes>groups.size&&verts>20000);
  const scene=readFileSync(new URL('../public/court/scene.mjs',import.meta.url),'utf8');assert.match(scene,/modern-villa-garden\.glb/);assert.doesNotMatch(scene,/mooloolaba-coast\.glb|volume-proxies\.json|LEFT_FILES|VOLUME_PROPS/);assert.match(scene,/software\.setScanAssets\(\[\]\)/);
 });
 test('photo scan near clipping carries UV and alpha without inventing geometry',()=>{
