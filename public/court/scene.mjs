@@ -3,7 +3,6 @@ import * as T from 'three';
 import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js';
 import {MeshoptDecoder} from 'three/addons/libs/meshopt_decoder.module.js';
 import {extractScanSources} from './scan-renderer.mjs';
-import {horizonMesh} from './distant-horizon.mjs';
 import {COURT,geometry} from './geometry.mjs';
 import {cameraPreset,cameraState,moveCamera,renderPose} from './camera.mjs';
 import {createSoftwareRenderer} from './software-renderer.mjs';
@@ -15,7 +14,6 @@ import {SKY_FILE} from './sky-material.mjs';
 import {SEA,SEA_VERTEX,SEA_FRAGMENT,seaMayBeVisible} from './sea-material.mjs';
 import {mountTraining} from './training-controls.mjs';
 import {netDetails,NET_MATERIALS,fabricPixels} from './net-detail.mjs';
-import {RESORT,RESORT_VERTEX,RESORT_FRAGMENT} from './resort-landscape.mjs';
 let canvas=document.querySelector('canvas');
 const status=document.querySelector('#status');
 let renderer=null,software=null;
@@ -37,7 +35,7 @@ if(renderer){
 }
 const scene=new T.Scene();
 scene.background=new T.Color('#b9dbe9');
-scene.fog=new T.FogExp2('#c4dce4',.011);
+scene.fog=new T.FogExp2('#c4dce4',.0045);
 let skyDome=null,seaMaterial=null,seaSky=null;
 let villaReady=false;
 const skyAsset=new URL('./court/textures/'+SKY_FILE,document.baseURI).href;
@@ -48,7 +46,7 @@ if(renderer){
  skyDome=new T.Mesh(new T.SphereGeometry(280,48,32),new T.MeshBasicMaterial({map:skyTex,side:T.BackSide,depthWrite:false,fog:false,toneMapped:false}));
  skyDome.renderOrder=-10;skyDome.frustumCulled=false;scene.add(skyDome);
  new T.TextureLoader().load(skyAsset,tex=>{
-  tex.colorSpace=T.SRGBColorSpace;tex.wrapS=T.RepeatWrapping;tex.wrapT=T.ClampToEdgeWrapping;tex.magFilter=T.LinearFilter;tex.minFilter=T.LinearMipmapLinearFilter;tex.needsUpdate=true;
+  tex.colorSpace=T.SRGBColorSpace;tex.wrapS=T.RepeatWrapping;tex.wrapT=T.ClampToEdgeWrapping;tex.magFilter=T.LinearFilter;tex.minFilter=T.LinearFilter;tex.generateMipmaps=false;tex.needsUpdate=true;
   const previous=skyDome.material;
   skyDome.material=new T.ShaderMaterial({uniforms:{panorama:{value:tex}},side:T.BackSide,depthWrite:false,fog:false,toneMapped:false,
    vertexShader:`varying vec3 worldDirection;
@@ -60,20 +58,13 @@ if(renderer){
   previous.dispose();seaSky=tex;if(seaMaterial)seaMaterial.uniforms.seaSky.value=tex;skyTex.dispose();canvas.dataset.skyMaterial='photo-webgl';
  },undefined,()=>{canvas.dataset.skyMaterial='gradient-fallback';});
 }
-const resortAsset=new URL('./court/textures/resort-hillside-villa.webp',document.baseURI).href;
 const villaURL=new URL('./court/models/modern-villa-garden.glb',document.baseURI).href;
-// Keep only the distant fixed mountains while the villa loads. Never restore the discarded high-rises or palms.
+// Distant mountains and foreground plants are continuous real world meshes; no panorama cutouts.
 if(renderer){
- new T.TextureLoader().load(resortAsset,tex=>{
-  tex.colorSpace=T.SRGBColorSpace;tex.magFilter=T.LinearFilter;tex.minFilter=T.LinearMipmapLinearFilter;
-  const a=horizonMesh(),g=new T.BufferGeometry();g.setAttribute('position',new T.Float32BufferAttribute(a.p,3));g.setAttribute('uv',new T.Float32BufferAttribute(a.uv,2));g.setIndex(a.indices);
-  const m=new T.ShaderMaterial({uniforms:{panorama:{value:tex}},vertexShader:RESORT_VERTEX,fragmentShader:RESORT_FRAGMENT,transparent:true,side:T.DoubleSide,depthWrite:true,fog:false,toneMapped:false});
-  const horizon=new T.Mesh(g,m);horizon.renderOrder=-3;scene.add(horizon);canvas.dataset.horizon='curved-world-arc';
- });
  const loader=new GLTFLoader().setMeshoptDecoder(MeshoptDecoder);
  loader.loadAsync(villaURL).then(gltf=>{
   const root=gltf.scene;root.traverse(o=>{if(o.isMesh){o.material.toneMapped=Boolean(o.material.isMeshStandardMaterial);o.material.fog=true;o.castShadow=o.name.startsWith('Villa');o.receiveShadow=true;if(o.material.map)o.material.map.anisotropy=Math.min(8,renderer.capabilities.getMaxAnisotropy());}});
-  scene.add(root);villaReady=true;renderer.shadowMap.needsUpdate=true;canvas.dataset.villaAssets='ready';canvas.dataset.leftScenery='villa-garden-webgl';
+  scene.add(root);villaReady=true;renderer.shadowMap.needsUpdate=true;canvas.dataset.villaAssets='ready';canvas.dataset.leftScenery='villa-garden-webgl';canvas.dataset.horizon='continuous-world-terrain';
  }).catch(e=>{canvas.dataset.villaAssets='unavailable';console.warn('Villa unavailable; retaining empty landscape',e);});
 }
 scene.add(new T.HemisphereLight('#e5f4ff','#ad977a',1.7));
@@ -164,10 +155,10 @@ function rebuild(category){
  if(software){software.setGeometry(d);canvas.dataset.netMaterial='detailed-cpu';document.querySelector('#netValue').textContent=n.top.toFixed(2)+' м';drawSoftware();return;}
  // The surrounding terrain is visual only, the metric free zone is unchanged.
  if(!groundMaterials){
-  groundMaterials=[sandMat(137,240,'#e7e2d7'),sandMat(d.ground.width,d.ground.length,'#ffffff')];
-  loadPhotographicSand(groundMaterials,[[137,240,-51.5,0],[d.ground.width,d.ground.length,0,0]]);
+  groundMaterials=[sandMat(367,700,'#e7e2d7'),sandMat(d.ground.width,d.ground.length,'#ffffff')];
+  loadPhotographicSand(groundMaterials,[[367,700,-166.5,0],[d.ground.width,d.ground.length,0,0]]);
   const environment=new T.Group();scene.add(environment);
-  ground(environment,137,240,-.009,groundMaterials[0],-51.5);
+  ground(environment,367,700,-.009,groundMaterials[0],-166.5);
   seaMaterial=new T.ShaderMaterial({uniforms:{seaTime:{value:0},seaSky:{value:seaSky},seaSand:{value:groundMaterials[0].map}},vertexShader:SEA_VERTEX,fragmentShader:SEA_FRAGMENT,fog:false,toneMapped:false});
   ground(environment,SEA.maxX-SEA.minX,SEA.halfLength*2,-.003,seaMaterial,(SEA.maxX+SEA.minX)/2);
   canvas.dataset.seaMaterial='animated-webgl';
@@ -224,11 +215,10 @@ if(software){
  software.setScanAssets([]);canvas.dataset.villaAssets='loading';
  const loader=new GLTFLoader().setMeshoptDecoder(MeshoptDecoder);
  loader.loadAsync(villaURL).then(gltf=>{
-  software.setScanAssets(extractScanSources(T,gltf.scene));villaReady=true;canvas.dataset.villaAssets='ready';canvas.dataset.leftScenery=canvas.dataset.resortMaterial='villa-garden-cpu';drawSoftware();
+  software.setScanAssets(extractScanSources(T,gltf.scene));villaReady=true;canvas.dataset.villaAssets='ready';canvas.dataset.leftScenery=canvas.dataset.resortMaterial='villa-garden-cpu';canvas.dataset.horizon='continuous-world-terrain';drawSoftware();
  }).catch(e=>{canvas.dataset.villaAssets='unavailable';console.warn('Villa unavailable; retaining empty landscape',e);});
  loadSoftwareSand();
- const resort=new Image();resort.onload=()=>{try{software.setResortImage(resort);if(!villaReady)canvas.dataset.resortMaterial='distant-world-arc';drawSoftware();}catch{canvas.dataset.resortMaterial='unavailable';}};
- resort.onerror=()=>{canvas.dataset.resortMaterial='unavailable';};resort.src=resortAsset;
+
  const photo=new Image();photo.onload=()=>{try{software.setSkyImage(photo);canvas.dataset.skyMaterial='photo-cpu';drawSoftware();}catch{canvas.dataset.skyMaterial='gradient-fallback';}};
  photo.onerror=()=>{canvas.dataset.skyMaterial='gradient-fallback';};photo.src=skyAsset;
 }
