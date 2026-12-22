@@ -2,6 +2,7 @@
 import {sandGrains} from './visual-style.mjs';
 import {SEA,seaSample,shadeSea,seaMayBeVisible} from './sea-material.mjs';
 import {sandRayRow,sandPixelIndex} from './sand-material.mjs';
+import {reliefPixels,reliefIndex,reliefMultiplier} from './sand-relief.mjs';
 import {skyUV} from './sky-material.mjs';
 import {netDetails,NET_MATERIALS} from './net-detail.mjs';
 import {RESORT,resortRayRow,resortEdgeFade} from './resort-landscape.mjs';
@@ -39,7 +40,7 @@ function shade(material,normal){
  const {color,metalness=0}=NET_MATERIALS[material];
  const l=Math.max(0,dot(normal,light));
  const shine=metalness*.24*Math.pow(Math.max(0,dot(normal,viewLight)),7);
- const k=.65+.35*l;
+ const k=.79+.21*l;
  const rgb=[1,3,5].map(i=>Math.round(Math.min(255,parseInt(color.slice(i,i+2),16)*k+shine*255)));
  return 'rgb('+rgb.join(',')+')';
 }
@@ -74,8 +75,16 @@ export function courtPrimitives(d,c){
  // Join knots drawn as tiny strokes where screen resolution allows it.
  for(const k of model.knots)wires.push({a:[k.x-k.r,k.y,0],b:[k.x+k.r,k.y,0],color:NET_MATERIALS.knot.color,size:k.r*2,kind:'knot'});
  const shadows=d.posts.map(p=>({vertices:[[p.x-.12,.001,0],[p.x+.12,.001,0],[p.x+.12+.48*p.height,.001,-.55*p.height],[p.x-.12+.48*p.height,.001,-.55*p.height]],color:'rgba(81,74,55,.16)'}));
+ const shadowWires=model.rods.filter(r=>r.kind==='mesh-v'||r.kind==='mesh-h').map(r=>({
+  a:[r.a[0]+r.a[1]*.5,.006,-r.a[1]*.60],
+  b:[r.b[0]+r.b[1]*.5,.006,-r.b[1]*.60],size:.009
+ }));
+ for(const tape of model.boxes.filter(b=>b.kind==='tape')){
+  const a=tape.y-tape.h/2,b=tape.y+tape.h/2,l=-tape.w/2,r=tape.w/2;
+  shadows.push({vertices:[[l+.5*a,.006,-.60*a],[r+.5*a,.006,-.60*a],[r+.5*b,.006,-.60*b],[l+.5*b,.006,-.60*b]],color:'rgba(67,59,43,.28)'});
+ }
  const sea=[]; // water is ray-projected separately, not flat coloured stripes
- return {floor,sea,solids,wires,shadows,grains:sandGrains()};
+ return {floor,sea,solids,wires,shadows,shadowWires,grains:sandGrains()};
 }
 function clippedSegment(a,b){
  if(a[2]<NEAR&&b[2]<NEAR)return null;
@@ -84,10 +93,11 @@ function clippedSegment(a,b){
  return [a,b];
 }
 export function createSoftwareRenderer(canvas,c){
+ const relief=reliefPixels();
  const ctx=canvas.getContext('2d',{alpha:false});if(!ctx)throw new Error('Canvas 2D unavailable');
  let model=null,photo=null,raster=null,skyPhoto=null,skyRaster=null,skyCacheKey=null,landCacheKey=null,resortPhoto=null,resortRaster=null,resortCacheKey=null,leftPhoto=null,leftRaster=null,shadowRaster=null,leftCacheKey=null,seaRaster=null,seaCacheKey=null,trainingBall=null,trainingTarget=null;
  function drawSkyPhoto(s,w,h,fov){
-  const scale=Math.min(1,960/w,720/h),rw=Math.max(1,Math.round(w*scale)),rh=Math.max(1,Math.round(h*scale));
+  const scale=Math.min(1,1440/w,900/h),rw=Math.max(1,Math.round(w*scale)),rh=Math.max(1,Math.round(h*scale));
   if(!skyRaster)skyRaster=document.createElement('canvas');
   const key=[rw,rh,s.yaw,s.pitch,fov].join(':');
   if(skyCacheKey!==key){
@@ -175,7 +185,7 @@ export function createSoftwareRenderer(canvas,c){
   ctx.drawImage(shadowRaster,0,0,w,h);ctx.drawImage(leftRaster,0,0,w,h);
  }
  function drawPhoto(s,w,h,fov){
-  const scale=Math.min(1,960/w,720/h),rw=Math.max(1,Math.round(w*scale)),rh=Math.max(1,Math.round(h*scale));
+  const scale=Math.min(1,1440/w,900/h),rw=Math.max(1,Math.round(w*scale)),rh=Math.max(1,Math.round(h*scale));
   if(!raster)raster=document.createElement('canvas');
   const key=[rw,rh,s.x,s.y,s.z,s.yaw,s.pitch,fov].join(':');
   if(landCacheKey===key){ctx.drawImage(raster,0,0,w,h);return;}
@@ -187,7 +197,8 @@ export function createSoftwareRenderer(canvas,c){
    for(let col=0;col<rw;col++,x+=row.dx,z+=row.dz){
     if(x<-120||x>17||Math.abs(z)>120)continue;
     const i=sandPixelIndex(x,z,photo.size),j=4*(y*rw+col);
-    for(let c=0;c<3;c++)out[j+c]=Math.min(255,Math.round((photo.pixels[i+c]*(1-fade)+photo.mean[c]*fade)*1.28));
+    const l=1+(reliefMultiplier(relief[reliefIndex(x,z)])-1)*(1-fade);
+    for(let c=0;c<3;c++)out[j+c]=Math.min(255,Math.round((photo.pixels[i+c]*(1-fade)+photo.mean[c]*fade)*1.37*l));
     out[j+3]=255;
    }
   }
@@ -209,7 +220,7 @@ export function createSoftwareRenderer(canvas,c){
      if(x<SEA.minX||x>SEA.maxX||Math.abs(z)>SEA.halfLength)continue;
      const q=seaSample(x,z,tick/10);if(q.d < -SEA.wetWidth)continue;
      const len=Math.hypot(s.x-x,s.y,s.z-z);view[0]=(s.x-x)/len;view[1]=s.y/len;view[2]=(s.z-z)/len;
-     if(photo){const p=sandPixelIndex(x,z,photo.size);for(let c=0;c<3;c++)sand[c]=Math.min(255,photo.pixels[p+c]*1.28);}
+     if(photo){const p=sandPixelIndex(x,z,photo.size);for(let c=0;c<3;c++)sand[c]=Math.min(255,photo.pixels[p+c]*1.37);}
      if(skyPhoto){
       const n=Math.hypot(q.dx,1,q.dz),nx=-q.dx/n,ny=1/n,nz=-q.dz/n,dot=nx*view[0]+ny*view[1]+nz*view[2];
       const [u,v]=skyUV(2*dot*nx-view[0],Math.abs(2*dot*ny-view[1]),-(2*dot*nz-view[2]));
@@ -262,6 +273,9 @@ export function createSoftwareRenderer(canvas,c){
    ctx.fillStyle=light?'rgba(255,251,233,.28)':'rgba(94,71,44,.12)';ctx.fill();
   }
   for(const item of model.shadows){const p=polygon(item);if(p)paint(p);}
+  ctx.strokeStyle='rgba(52,49,36,.13)';
+  for(const e of model.shadowWires){const seg=clippedSegment(view(e.a),view(e.b));if(!seg)continue;const [a,b]=seg.map(pr);ctx.beginPath();ctx.moveTo(a[0],a[1]);ctx.lineTo(b[0],b[1]);ctx.lineWidth=Math.max(.35,Math.min(3,e.size*(a[2]+b[2])/2));ctx.stroke();}
+
   for(const item of model.floor.slice(2)){const p=polygon(item);if(p)paint(p);}
   if(trainingTarget){
    const t=trainingTarget,polygonPoints=Array.from({length:48},(_,i)=>{const a=i*Math.PI/24;return[t.x+Math.cos(a)*t.radius,.013,t.z+Math.sin(a)*t.radius]});

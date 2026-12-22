@@ -6,6 +6,7 @@ import {createSoftwareRenderer} from './software-renderer.mjs';
 import {attachMovementKeys} from './controls.mjs';
 import {sandTexturePixels,skyTexturePixels} from './visual-style.mjs';
 import {SAND_FILES,sandUV} from './sand-material.mjs';
+import {reliefPixels,RELIEF_SIZE,RELIEF_METERS} from './sand-relief.mjs';
 import {SKY_FILE} from './sky-material.mjs';
 import {SEA,SEA_VERTEX,SEA_FRAGMENT,seaMayBeVisible} from './sea-material.mjs';
 import {mountTraining} from './training-controls.mjs';
@@ -116,7 +117,7 @@ function renderNetDetails(g,model){
  for(const [kind,list] of rods){
   const detail=['cord','stitch'].includes(kind)?8:24,m=new T.InstancedMesh(new T.CylinderGeometry(1,1,1,detail),netMaterials[kind],list.length);
   list.forEach((r,i)=>{const a=v(r.a),b=v(r.b);axis.subVectors(b,a);const h=axis.length();q.setFromUnitVectors(up,axis.normalize());mid.copy(a).add(b).multiplyScalar(.5);matrix.compose(mid,q,scale.set(r.r,h,r.r));m.setMatrixAt(i,matrix);});
-  m.castShadow=!['cord','stitch'].includes(kind);m.receiveShadow=true;g.add(m);
+  m.castShadow=kind!=='stitch';m.receiveShadow=true;g.add(m);
  }
  for(const [kind,list] of boxes){
   const m=new T.InstancedMesh(new T.BoxGeometry(1,1,1),netMaterials[kind],list.length);
@@ -135,7 +136,18 @@ function sandMat(w,l,color){
  tex.anisotropy=renderer?Math.min(8,renderer.capabilities.getMaxAnisotropy()):1;tex.needsUpdate=true;
  return new T.MeshStandardMaterial({color,map:tex,bumpMap:tex,bumpScale:.017,roughness:.98});
 }
-let groundMaterials=null;
+let groundMaterials=null,reliefTexture=null;
+function addRelief(mat){
+ if(!reliefTexture){reliefTexture=new T.DataTexture(reliefPixels(),RELIEF_SIZE,RELIEF_SIZE,T.RGBAFormat);reliefTexture.wrapS=reliefTexture.wrapT=T.RepeatWrapping;reliefTexture.magFilter=T.LinearFilter;reliefTexture.minFilter=T.LinearMipmapLinearFilter;reliefTexture.generateMipmaps=true;reliefTexture.needsUpdate=true;}
+ mat.onBeforeCompile=shader=>{
+  shader.uniforms.courtRelief={value:reliefTexture};
+  shader.fragmentShader='uniform sampler2D courtRelief;\n'+shader.fragmentShader.replace('#include <map_fragment>',`#include <map_fragment>
+   float reliefValue=texture2D(courtRelief,fract(vMapUv*2.0/${RELIEF_METERS.toFixed(1)}+0.5)).r;
+   diffuseColor.rgb*=0.65+reliefValue*0.70;`);
+ };
+ mat.customProgramCacheKey=()=> 'court-relief-v1';
+}
+
 const sandAsset=name=>new URL('./court/textures/'+name,document.baseURI).href;
 function loadPhotographicSand(materials,descriptors){
  const loader=new T.TextureLoader();
@@ -146,14 +158,14 @@ function loadPhotographicSand(materials,descriptors){
    const configure=(source)=>{const tex=source.clone();tex.wrapS=tex.wrapT=T.RepeatWrapping;tex.repeat.set(...uv.repeat);tex.offset.set(...uv.offset);tex.magFilter=T.LinearFilter;tex.minFilter=T.LinearMipmapLinearFilter;tex.anisotropy=Math.min(8,renderer.capabilities.getMaxAnisotropy());tex.needsUpdate=true;return tex;};
    const old=m.map;
    m.map=configure(diffuse);m.normalMap=configure(normal);m.roughnessMap=configure(rough);
-   m.color.set('#ffffff');m.bumpMap=null;m.normalScale.set(.85,.85);m.roughness=1;m.needsUpdate=true;
+   m.color.set('#ffffff');addRelief(m);m.bumpMap=null;m.normalScale.set(.85,.85);m.roughness=1;m.needsUpdate=true;
    old?.dispose();
   }
-  document.querySelector('canvas').dataset.sandMaterial='pbr';
+  document.querySelector('canvas').dataset.sandMaterial='pbr-relief';
  }).catch(()=>{document.querySelector('canvas').dataset.sandMaterial='procedural-fallback';});
 }
 function loadSoftwareSand(){
- const img=new Image();img.onload=()=>{try{software.setSandImage(img);canvas.dataset.sandMaterial='photo-cpu';drawSoftware();}catch{canvas.dataset.sandMaterial='procedural-fallback';}};
+ const img=new Image();img.onload=()=>{try{software.setSandImage(img);canvas.dataset.sandMaterial='photo-relief-cpu';drawSoftware();}catch{canvas.dataset.sandMaterial='procedural-fallback';}};
  img.onerror=()=>{canvas.dataset.sandMaterial='procedural-fallback';};img.src=sandAsset(SAND_FILES.diffuse);
 }
 

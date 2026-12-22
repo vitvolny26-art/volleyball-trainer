@@ -3,8 +3,8 @@
 export const NET_MATERIALS=Object.freeze({
  steel:{color:'#737f88',metalness:.78,roughness:.32},polished:{color:'#b8c4cc',metalness:.88,roughness:.24},
  darkMetal:{color:'#293641',metalness:.68,roughness:.42},rubber:{color:'#252e36',roughness:.91},
- pad:{color:'#176785',roughness:.72,fabric:true},padShade:{color:'#11465d',roughness:.8,fabric:true},
- strap:{color:'#223b4a',roughness:.94,fabric:true},tape:{color:'#eeeae0',roughness:.85,fabric:true},
+ pad:{color:'#2458a5',roughness:.72,fabric:true},padShade:{color:'#183c75',roughness:.8,fabric:true},
+ strap:{color:'#223b4a',roughness:.94,fabric:true},tape:{color:'#fffdf5',roughness:.85,fabric:true},
  navy:{color:'#244d7b',roughness:.84,fabric:true},stitch:{color:'#9dabb3',roughness:.92},
  cord:{color:'#343b3f',roughness:.94},knot:{color:'#454c4f',roughness:.91},
  cable:{color:'#bdc6ca',metalness:.65,roughness:.38},red:{color:'#d83b32',roughness:.55},
