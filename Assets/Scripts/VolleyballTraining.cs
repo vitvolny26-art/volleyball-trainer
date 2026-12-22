@@ -21,9 +21,90 @@ public struct LessonFlight
         return discriminant<0?-1f:(velocity.y+Mathf.Sqrt(discriminant))/9.81f;
     }
     public static LessonFlight To(Vector3 start,Vector3 end,float t)=>new LessonFlight{start=start,velocity=(end-start+Vector3.up*(4.905f*t*t))/t};
-    public bool NetFault(float time){
-        if(Mathf.Abs(velocity.z)<.001f)return false;float t=-start.z/velocity.z;
-        return t>0&&t<time&&At(t).y-.107f<2.43f&&Mathf.Abs(At(t).x)<4.5f;
+
+    public Vector3 VelocityAt(float t)=>velocity+Vector3.down*(9.81f*t);
+}
+
+// Continuous ball-sphere contact with the actual regulation mesh and rounded tape edges.
+// Coordinates match CourtBuilder: mesh 8.5m wide, 1.43–2.43m high, tape 35mm thick.
+public sealed class LessonNetPath
+{
+    public const float Radius=.107f, HalfWidth=4.25f, Bottom=1.43f, Top=2.43f, HalfThickness=.0175f;
+    public struct Hit {public float time;public Vector3 center,normal,before,after;public bool tape;}
+    struct Segment {public LessonFlight flight;public float start,duration;}
+    readonly System.Collections.Generic.List<Segment> segments=new System.Collections.Generic.List<Segment>();
+    readonly System.Collections.Generic.List<Hit> contacts=new System.Collections.Generic.List<Hit>();
+    public System.Collections.Generic.IReadOnlyList<Hit> Contacts=>contacts;
+    public bool HitNet=>contacts.Count>0;
+    public bool HitMesh=>contacts.Exists(h=>!h.tape);
+    public float Duration{get;private set;}
+    public Vector3 End=>At(Duration);
+    public bool CrossedAboveNet(float direction){
+        foreach(var segment in segments){
+            var f=segment.flight;
+            if(f.velocity.z*direction<=0)continue;
+            float t=-f.start.z/f.velocity.z;
+            if(t<0||t>segment.duration)continue;
+            Vector3 p=f.At(t);
+            if(p.y>=Top+Radius-.002f&&Mathf.Abs(p.x)<=4f-Radius)return true;
+        }
+        return false;
+    }
+    public Vector3 At(float t){
+        if(segments.Count==0)return Vector3.zero;
+        t=Mathf.Clamp(t,0,Duration);
+        for(int i=segments.Count-1;i>=0;i--)if(t>=segments[i].start)return segments[i].flight.At(Mathf.Min(segments[i].duration,t-segments[i].start));
+        return segments[0].flight.start;
+    }
+    static Vector3 Closest(Vector3 p)=>new Vector3(Mathf.Clamp(p.x,-HalfWidth,HalfWidth),Mathf.Clamp(p.y,Bottom,Top),Mathf.Clamp(p.z,-HalfThickness,HalfThickness));
+    static float DistanceSquared(LessonFlight f,float t){Vector3 p=f.At(t);return (p-Closest(p)).sqrMagnitude;}
+    static bool FindHit(LessonFlight f,float duration,out Hit hit){
+        hit=default;
+        // Only search the short interval in which the sphere can reach the net in Z.
+        float a=0,b=duration,depth=HalfThickness+Radius;
+        if(Mathf.Abs(f.velocity.z)<.00001f){if(Mathf.Abs(f.start.z)>depth)return false;}
+        else{
+            float t1=(-depth-f.start.z)/f.velocity.z,t2=(depth-f.start.z)/f.velocity.z;
+            a=Mathf.Max(0,Mathf.Min(t1,t2));b=Mathf.Min(duration,Mathf.Max(t1,t2));if(b<a)return false;
+        }
+        float rr=Radius*Radius;float previous=a;
+        int n=Mathf.Max(1,Mathf.CeilToInt((b-a)/.002f));
+        for(int i=0;i<=n;i++){
+            float t=Mathf.Lerp(a,b,i/(float)n);
+            if(DistanceSquared(f,t)<=rr+1e-8f){
+                float lo=previous,hi=t;
+                for(int j=0;j<14;j++){float mid=(lo+hi)*.5f;if(DistanceSquared(f,mid)<=rr)hi=mid;else lo=mid;}
+                Vector3 p=f.At(hi),q=Closest(p),normal=p-q;
+                if(normal.sqrMagnitude<1e-10f)normal=Vector3.back*Mathf.Sign(f.velocity.z);else normal.Normalize();
+                Vector3 v=f.VelocityAt(hi);float vn=Vector3.Dot(v,normal);
+                if(vn<-.005f){
+                    bool tape=q.y>=Top-.07f||q.y<=Bottom+.05f;
+                    Vector3 tangent=v-vn*normal;
+                    Vector3 after=tangent*(tape?.78f:.48f)-vn*normal*(tape?.42f:.23f);
+                    hit=new Hit{time=hi,center=p,normal=normal,before=v,after=after,tape=tape};return true;
+                }
+            }
+            previous=t;
+        }
+        return false;
+    }
+    public static LessonNetPath Solve(LessonFlight initial,float normalEnd){
+        var path=new LessonNetPath();LessonFlight f=initial;float elapsed=0,limit=Mathf.Max(.001f,normalEnd);
+        for(int i=0;i<8;i++){
+            if(!FindHit(f,limit,out Hit hit)){
+                path.segments.Add(new Segment{flight=f,start=elapsed,duration=limit});path.Duration=elapsed+limit;return path;
+            }
+            path.segments.Add(new Segment{flight=f,start=elapsed,duration=hit.time});
+            elapsed+=hit.time;hit.time=elapsed;path.contacts.Add(hit);
+            // After a net contact, keep the moving ball visible until it actually reaches sand.
+            f=new LessonFlight{start=hit.center+hit.normal*.0015f,velocity=hit.after};
+            limit=Mathf.Max(.001f,f.DescendingAt(Radius));
+        }
+        // A pathological repeated edge contact is damped to a drop outside the net.
+        var last=path.contacts[path.contacts.Count-1];
+        float side=Mathf.Abs(last.center.z)>.001f?Mathf.Sign(last.center.z):Mathf.Sign(-last.before.z);
+        f=new LessonFlight{start=new Vector3(last.center.x,last.center.y,side*(HalfThickness+Radius+.002f)),velocity=new Vector3(f.velocity.x*.25f,Mathf.Min(0,f.velocity.y),side*.15f)};
+        limit=Mathf.Max(.001f,f.DescendingAt(Radius));path.segments.Add(new Segment{flight=f,start=elapsed,duration=limit});path.Duration=elapsed+limit;return path;
     }
 }
 [DefaultExecutionOrder(30)]
@@ -49,10 +130,12 @@ public sealed class VolleyballTraining : MonoBehaviour
     public float ActualRelease=>releaseAt;
     public bool TrainingActive=>State!=Round.Menu;
     float clock,feedback,pressTime,heldTime,handsRaisedAt,releaseAt,contactAt,cue,receiverStart,receiverEnd,windup,window;
-    bool pressed,charging,handsReady,validContact,netFault,plannedSuccess;
+    bool pressed,charging,handsReady,validContact,plannedSuccess;
     int attempts;
     Vector3 earlyAim,actualContact,impactBall,flightEnd,tossStart,opponentStrike;
     LessonFlight incoming,flight;
+    LessonNetPath netPath;
+    public LessonNetPath ActiveFlight=>netPath;
     float flightDuration,flightClock;
     LineRenderer targetRing,incomingRing,aimRing;
     Material targetMat,incomingMat,aimMat;
@@ -231,13 +314,15 @@ public sealed class VolleyballTraining : MonoBehaviour
             flight=new LessonFlight{start=impactBall,velocity=Lesson==G.Serve?Vector3.zero:Vector3.forward*(-Sign*3.4f)+Vector3.down*.5f};
             flightDuration=Mathf.Max(.10f,flight.DescendingAt(Radius));
         }
-        flightEnd=flight.At(flightDuration);
-        netFault=validContact&&flight.NetFault(flightDuration);
+        float resultTime=flightDuration;
+        netPath=LessonNetPath.Solve(flight,Mathf.Max(resultTime,flight.DescendingAt(Radius)));
+        flightDuration=netPath.Duration;flightEnd=Lesson==G.Serve||!validContact?netPath.End:netPath.At(resultTime);
         bool side=Lesson==G.Serve?Sign*flightEnd.z>0&&Sign*flightEnd.z<=8f:Sign*flightEnd.z<0&&Mathf.Abs(flightEnd.z)<=8f;
         bool zone=Vector2.Distance(new Vector2(flightEnd.x,flightEnd.z),new Vector2(Target.x,Target.z))<=TargetRadius(Difficulty);
-        plannedSuccess=validContact&&!netFault&&side&&Mathf.Abs(flightEnd.x)<=4f&&zone&&(Lesson==G.Serve||flightEnd.y>2.3f);
-        if(netFault){float n=-flight.start.z/flight.velocity.z;flightDuration=Mathf.Max(.05f,n);Message="Мяч в сетку";}
-        else if(validContact)Message=plannedSuccess?"Точно в зону!":!side||Mathf.Abs(flightEnd.x)>4f?"Аут / неверная сторона":"Мимо целевой зоны";
+        // A serve grazing the top tape can still be valid if its real landing is in the target.
+        plannedSuccess=validContact&&(!netPath.HitMesh||Lesson!=G.Serve&&netPath.Contacts[0].time>resultTime)&&side&&Mathf.Abs(flightEnd.x)<=4f&&zone&&(Lesson==G.Serve?netPath.CrossedAboveNet(Sign):flightEnd.y>2.3f);
+        if(netPath.HitNet)Message=plannedSuccess?"Касание сетки — мяч в цели!":netPath.HitMesh?"Отскок от сетки":"Касание края сетки";
+        else if(validContact)Message=plannedSuccess?"Точно в цель!":!side||Mathf.Abs(flightEnd.x)>4f?"Аут / неверная сторона":"Мимо целевой зоны";
         flightClock=0;State=Round.Flight;
     }
     LessonFlight MakeHitFlight(Vector3 origin,Vector3 direction,float power){
@@ -257,7 +342,7 @@ public sealed class VolleyballTraining : MonoBehaviour
         flightClock=Mathf.Min(flightDuration,flightClock+dt);
         if(validContact)preview.AdvanceTraining(VolleyballGesturePreview.TrainingRelease(Lesson)+flightClock);
         else preview.AdvanceTraining(0);
-        preview.SetTrainingBall(flight.At(flightClock),Quaternion.Euler(flightClock*45f,flightClock*20f,0));
+        preview.SetTrainingBall(netPath.At(flightClock),Quaternion.Euler(flightClock*45f,flightClock*20f,0));
         if(flightClock>=flightDuration-.001f){Score.Record(plannedSuccess);feedback=0;State=Round.Feedback;Message=(plannedSuccess?"+1  ":"Ошибка  ")+Message;}
     }
     void BuildMarkers(){
@@ -274,7 +359,7 @@ public sealed class VolleyballTraining : MonoBehaviour
         targetRing.enabled=true;DrawRing(targetRing,Target,TargetRadius(Difficulty));incomingRing.enabled=Lesson!=G.Serve;DrawRing(incomingRing,IncomingStation,PositionTolerance(Difficulty));
         aimRing.enabled=State==Round.Ready||State==Round.Approach;Vector3 forward=Vector3.ProjectOnPlane(eyes.forward,Vector3.up).normalized;
         Vector3 origin=State==Round.Approach?preview.TrainingExit:eyes.position+forward*.3f+Vector3.up*(Lesson==G.Serve?.30f:Lesson==G.Set?.30f:-.25f);
-        var predicted=MakeHitFlight(origin,forward,pressed?Power:.50f);Vector3 aim=predicted.At(FlightResultTime(predicted));DrawRing(aimRing,aim,.30f);
+        var predicted=MakeHitFlight(origin,forward,pressed?Power:.50f);Vector3 aim=LessonNetPath.Solve(predicted,FlightResultTime(predicted)).End;DrawRing(aimRing,aim,.30f);
     }
     void DrawHelp(float scale){
         float right=Screen.width/scale;
