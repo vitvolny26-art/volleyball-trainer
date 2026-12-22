@@ -9,6 +9,7 @@ app.use((req, res, next) => {
   // The trailing slash keeps relative asset paths inside the training route.
   res.redirect(308, `/training/${req.url.slice(req.path.length)}`);
 });
+app.get('/training/',(_req,res)=>res.sendFile(path.join(publicDir,'court.html')));
 app.use('/training', express.static(publicDir));
 app.use(express.static(publicDir));
 const server=http.createServer(app); const wss=new WebSocketServer({server}); const rooms=new Map();
