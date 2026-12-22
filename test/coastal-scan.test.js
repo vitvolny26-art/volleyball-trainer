@@ -9,7 +9,7 @@ import {clipTextured,rasterTriangle,textureMaterial} from '../public/court/scan-
 test('architectural villa uses straight metric volumes, textured facades, horizontal pool and embedded retaining walls',async()=>{
  globalThis.self=globalThis;globalThis.createImageBitmap=async()=>({width:1,height:1,close(){}});
  const root=new URL('../public/court/models/',import.meta.url),meta=JSON.parse(readFileSync(new URL('modern-villa-garden-source.json',root),'utf8')),b=readFileSync(new URL('modern-villa-garden.glb',root));
- assert.equal(meta.palms,0);assert.equal(meta.highrise_tiles,0);assert.match(meta.source_model,/architectural mesh/);assert.equal(meta.placement.rotation_relative_to_court_degrees,90);
+ assert.equal(meta.palms,6);assert.equal(meta.highrise_tiles,0);assert.match(meta.source_model,/architectural mesh/);assert.equal(meta.placement.rotation_relative_to_court_degrees,90);
  assert.equal(b.toString('ascii',0,4),'glTF');assert.equal(b.readUInt32LE(4),2);assert.ok(b.length<12_000_000);
  const gltf=await new GLTFLoader().setMeshoptDecoder(MeshoptDecoder).parseAsync(b.buffer.slice(b.byteOffset,b.byteOffset+b.byteLength),'');
  gltf.scene.updateMatrixWorld(true);let tris=0,architecture=0,meshes=0,verts=0,hills=0,hillTris=0,pool=0,poolTop=-Infinity,foundations=0,glass=0;
@@ -57,5 +57,16 @@ test('reference material refinement embeds a 2048 × 4096 hillside texture and t
  assert.equal(hill.toString('ascii',8,16),'WEBPVP8 ');assert.equal(hill.readUInt16LE(26)&0x3fff,2048);assert.equal(hill.readUInt16LE(28)&0x3fff,4096);
  assert.deepEqual(meta.material_refinement.hill_texture_px,[2048,4096]);
  for(const name of ['Villa sculptural garden foliage','Villa coastal shrubs']){const m=material(name);assert.ok(rawTexture(m).length>1000);for(const mesh of j.meshes)for(const p of mesh.primitives)if(j.materials[p.material]===m)assert.ok(Number.isInteger(p.attributes.TEXCOORD_0));}
- assert.equal(meta.material_refinement.total_triangles,meta.triangles);
+ assert.equal(meta.material_refinement.total_triangles,meta.landscape_refinement.base_triangles);
+ assert.equal(meta.landscape_refinement.base_triangles+meta.landscape_refinement.added_triangles,meta.triangles);
+});
+
+
+test('six diverse 3D palms and 28 other plants are grounded outside the volleyball free zone',async()=>{
+ globalThis.self=globalThis;globalThis.createImageBitmap=async()=>({width:1,height:1,close(){}});const p=new URL('../public/court/models/',import.meta.url),meta=JSON.parse(readFileSync(new URL('modern-villa-garden-source.json',p),'utf8')),b=readFileSync(new URL('modern-villa-garden.glb',p));
+ const gltf=await new GLTFLoader().setMeshoptDecoder(MeshoptDecoder).parseAsync(b.buffer.slice(b.byteOffset,b.byteOffset+b.byteLength),'');gltf.scene.updateMatrixWorld(true);
+ const l=meta.landscape_refinement,ground=[],palms=[];gltf.scene.traverse(n=>{if(n.isMesh&&/Hillside_terrain|Seamless_coastal_garden|Continuous_ground/.test(n.name)){n.material.side=T.DoubleSide;ground.push(n)}if(n.name.startsWith('Resort_organic_palm_')&&!n.isMesh)palms.push(n);});
+ assert.equal(l.placements.length,34);assert.equal(palms.length,6);assert.equal(new Set(l.placements.filter(x=>x.type.includes('palm')).map(x=>x.type)).size,3);
+ for(const p of l.placements){const ray=new T.Raycaster(new T.Vector3(p.x,30,-p.z),new T.Vector3(0,-1,0)),hit=ray.intersectObjects(ground,false)[0];assert.ok(hit);assert.ok(Math.abs((p.y+.035)-hit.point.y)<.01);assert.ok(p.x<=-9||Math.abs(p.z)>=13)}
+ assert.ok(l.plants_decorative_only);
 });
