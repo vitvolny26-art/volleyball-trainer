@@ -16,18 +16,6 @@ export function sandGrains(count=2200){
  return Array.from({length:count},()=>({x:(rng()-.5)*26,z:(rng()-.5)*36,diameter:.018+rng()*.042,light:rng()>.55}));
 }
 
-// The shoreline is scenery, anchored to the right sideline and outside the 5 m free zone.
-export function beachPlanes(){
- return [
-  {x:69,z:0,w:106,l:240,y:-.008,color:'#4d9fb2'},
-  {x:31,z:0,w:30,l:240,y:-.007,color:'#76bdc0'},
-  {x:19.5,z:0,w:7,l:240,y:-.006,color:'#99d0cc'},
-  {x:16.3,z:0,w:3.4,l:240,y:-.005,color:'#c1bfa5'},
-  {x:17.85,z:0,w:.48,l:240,y:-.003,color:'#e9f0de'},
-  {x:19.3,z:0,w:.20,l:240,y:-.003,color:'#d0e7e1'},
-  {x:22.4,z:0,w:.14,l:240,y:-.003,color:'#abd9d5'}
- ];
-}
 export function skyTexturePixels(w=512,h=256){
  const pixels=new Uint8Array(w*h*4);
  for(let y=0;y<h;y++)for(let x=0;x<w;x++){

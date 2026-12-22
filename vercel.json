@@ -3,7 +3,8 @@
     "deploymentEnabled": {
       "Ball000": false,
       "COURT000": false,
-      "feature/training-integrated-court": false
+      "feature/training-integrated-court": false,
+      "feature/court-real-sea": false
     }
   },
   "buildCommand": "npm run build",
