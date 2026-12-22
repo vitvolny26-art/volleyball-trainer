@@ -199,6 +199,8 @@ public sealed class VolleyballTraining : MonoBehaviour
     bool pressed,charging,handsReady,validContact,plannedSuccess;
     TechniqueEvaluation lastTechniqueEvaluation;
     bool hasTechniqueEvaluation;
+    readonly VolleyballTrainer.Technique.TechniqueSessionStats techniqueStats = new VolleyballTrainer.Technique.TechniqueSessionStats();
+    string techniqueSummary;
     int attempts;
     Vector3 earlyAim,actualContact,impactBall,flightEnd,tossStart,opponentStrike;
     LessonFlight incoming,flight;
@@ -317,7 +319,7 @@ public sealed class VolleyballTraining : MonoBehaviour
     public void NextAction(){
         if(State==Round.Feedback){
             waitingForNextAction=false;
-            if(Score.Finished){State=Round.Completed;SetMarkerVisible(false);Message=Score.Won?"УРОК ПРОЙДЕН":"УРОК НЕ ПРОЙДЕН";}
+            if(Score.Finished){State=Round.Completed;SetMarkerVisible(false);techniqueSummary=techniqueStats.BuildSummary();Message=Score.Won?"УРОК ПРОЙДЕН":"УРОК НЕ ПРОЙДЕН";}
             else PrepareRound();
             return;
         }
@@ -411,6 +413,7 @@ public sealed class VolleyballTraining : MonoBehaviour
                 contactOnForearms=handsReady
             };
             lastTechniqueEvaluation=VolleyballTrainer.Technique.TechniqueContactEvaluator.EvaluateForearmPass(contactEvent);
+            techniqueStats.Record(lastTechniqueEvaluation);
             hasTechniqueEvaluation=true;
         }
         // Hold duration alters launch velocity; gaze determines yaw and elevation.
@@ -509,6 +512,15 @@ public sealed class VolleyballTraining : MonoBehaviour
         GUI.Label(new Rect(x+12,235,panelWidth-24,31),tier,helpText);
         GUI.Label(new Rect(x+12,278,panelWidth-24,22),"H — скрыть · Tab — освободить курсор",small);
     }
+    void DrawTechniqueSummary(float top)
+    {
+        if(string.IsNullOrEmpty(techniqueSummary))return;
+        float panelWidth=335f;
+        GUI.Box(new Rect(16,top,panelWidth,148),"");
+        GUI.Label(new Rect(27,top+6,panelWidth-22,22),"ОТЧЁТ ПО ТЕХНИКЕ",title);
+        GUI.Label(new Rect(27,top+33,panelWidth-22,108),techniqueSummary,helpText);
+    }
+
     void DrawTechniqueFeedback(float top)
     {
         float panelWidth=335f;
@@ -558,7 +570,9 @@ public sealed class VolleyballTraining : MonoBehaviour
             if((State==Round.Feedback||State==Round.Completed)&&GUI.Button(new Rect(28,y+120,220,30),
                 State==Round.Completed?"Повторить урок":"Следующее действие",helpButton))NextAction();
             GUI.Label(new Rect(28,y+154,320,20),"F1–F3 сложность · Enter повтор",small);
-            if(Lesson==G.Bump&&(State==Round.Feedback||State==Round.Completed)&&hasTechniqueEvaluation)
+            if(Lesson==G.Bump&&State==Round.Completed&& !string.IsNullOrEmpty(techniqueSummary))
+                DrawTechniqueSummary(y+184);
+            else if(Lesson==G.Bump&&State==Round.Feedback&&hasTechniqueEvaluation)
                 DrawTechniqueFeedback(y+184);
         }
         if(TrainingActive)DrawHelp(scale);
