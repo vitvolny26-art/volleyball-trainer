@@ -76,3 +76,17 @@ export function collideBallWithPlatform(state, platform, dt, options={}) {
   const resolvedRelative=add(add(state.velocity,scale(surfaceVelocity,-1)),scale(normal,-(1+restitution)*normalRelative));
   return {hit:true,state:{...state,position:add(center,scale(normal,radius)),velocity:add(resolvedRelative,surfaceVelocity),time:state.time??0}};
 }
+
+export function collideBallWithNet(state, net, dt, options={}) {
+  if(!state||!net||!finite(dt)||dt<=0)throw new RangeError('Invalid net contact state');
+  const radius=BALL.radius, height=net.height??2.43, halfWidth=net.halfWidth??4.25;
+  const next=add(state.position,scale(state.velocity,dt));
+  const crossing=(state.position.z-radius<=0&&next.z+radius>=0)||(state.position.z+radius>=0&&next.z-radius<=0);
+  const nearNet=Math.abs(next.x)<=halfWidth+radius&&next.y<=height+radius&&next.y>=0;
+  if(!crossing||!nearNet)return {hit:false,state};
+  const restitution=options.restitution??.28;
+  const friction=options.friction??.12;
+  const velocity={x:state.velocity.x*(1-friction),y:state.velocity.y,z:-state.velocity.z*restitution};
+  const side=state.position.z<0?-1:1;
+  return {hit:true,state:{...state,position:{...state.position,z:side*(radius+.001)},velocity}};
+}
