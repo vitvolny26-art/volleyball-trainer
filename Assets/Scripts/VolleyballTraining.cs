@@ -256,7 +256,7 @@ public sealed class VolleyballTraining : MonoBehaviour
                 IncomingStation=new Vector3(goal.x,.02f,goal.z);
             }
         }
-        State=Round.Ready;clock=0;feedback=0;pressed=charging=false;handsReady=Lesson!=G.Bump;Power=0;
+        State=Round.Ready;clock=0;feedback=0;waitingForNextAction=false;pressed=charging=false;handsReady=Lesson!=G.Bump;Power=0;
         Message=Lesson==G.Serve?"ЛКМ — подбросить мяч":"Встань в зелёную зону. ЛКМ / ПКМ в момент контакта";
         UpdateMarkers();
     }
@@ -306,11 +306,20 @@ public sealed class VolleyballTraining : MonoBehaviour
     }
     void StepFeedback(float dt){
         feedback+=dt;
+        if(waitingForNextAction)return;
         if(feedback>1.10f){
             preview.StopPreview();preview.HideTrainingBall();
+            waitingForNextAction=true;
+        }
+    }
+    public void NextAction(){
+        if(State==Round.Feedback){
+            waitingForNextAction=false;
             if(Score.Finished){State=Round.Completed;SetMarkerVisible(false);Message=Score.Won?"УРОК ПРОЙДЕН":"УРОК НЕ ПРОЙДЕН";}
             else PrepareRound();
+            return;
         }
+        if(State==Round.Completed)StartLesson(Lesson,Difficulty);
     }
     public void BeginAttempt(){
         if(State!=Round.Ready||Score.Finished)return;
@@ -496,7 +505,9 @@ public sealed class VolleyballTraining : MonoBehaviour
                 GUI.Label(new Rect(28,y+95,315,20),now+" · Сила "+Mathf.RoundToInt(Power*100)+"%",label);
                 GUI.Box(new Rect(28,y+117,293,8),"");Color c=GUI.color;GUI.color=new Color(.2f,.9f,.5f);GUI.DrawTexture(new Rect(29,y+118,291*Power,6),Texture2D.whiteTexture);GUI.color=c;
             }else GUI.Label(new Rect(28,y+95,320,23),Message,label);
-            GUI.Label(new Rect(28,y+130,320,20),"F1–F3 сложность · Esc выход · Enter повтор",small);
+            if((State==Round.Feedback||State==Round.Completed)&&GUI.Button(new Rect(28,y+120,220,30),
+                State==Round.Completed?"Повторить урок":"Следующее действие",helpButton))NextAction();
+            GUI.Label(new Rect(28,y+154,320,20),"F1–F3 сложность · Enter повтор",small);
         }
         if(TrainingActive)DrawHelp(scale);
         if(TrainingActive){GUI.color=Color.white;float cx=Screen.width/scale*.5f,cy=Screen.height/scale*.5f;GUI.DrawTexture(new Rect(cx-6,cy,12,1),Texture2D.whiteTexture);GUI.DrawTexture(new Rect(cx,cy-6,1,12),Texture2D.whiteTexture);}
