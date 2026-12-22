@@ -4,3 +4,4 @@ generated_images/
 .DS_Store
 *.zip
 *.bundle
+public/court/scene.bundle.js

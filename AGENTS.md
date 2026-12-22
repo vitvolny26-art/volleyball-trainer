@@ -8,3 +8,6 @@
 
 ## Ball000 — physics development
 For owner-approved Ball000 work, the dedicated Ball000 branch from training is the source and working base instead of main. Keep this work in Ball000; do not merge into trainer main or deploy a trainer preview. For an approved public release, transfer only the verified training files through a separate GO IRL pull request; this repository stays independent. The public route is https://go-irl.fun/training, served by the existing GO IRL project, not the trainer Vercel project. Preserve the three WebP backgrounds, ten-attempt series and existing target geometry. Record source SHA, CI, public SHA and deployment evidence separately.
+
+## COURT000 — 3D court
+Dedicated COURT000 uses the verified Ball000 baseline; only the 3D court mode and an entry link to it are in scope. Do not merge into trainer main or deploy a trainer preview. The public route stays go-irl.fun/training on GO IRL main. Use pinned Three.js, build only the independent 3D mode and keep generated bundles untracked.
