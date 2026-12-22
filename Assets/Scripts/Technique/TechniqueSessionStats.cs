@@ -73,6 +73,11 @@ namespace VolleyballTrainer.Technique
                 case TechniqueError.SetHandsTooSeparated: return "Окно передачи слишком широкое";
                 case TechniqueError.SetHandsAsymmetric: return "Руки сработали несимметрично";
                 case TechniqueError.SetContactOnPalms: return "Контакт выполнен ладонями";
+                case TechniqueError.AttackContactTooLow: return "Точка атаки слишком низкая";
+                case TechniqueError.AttackElbowTooLow: return "Локоть слишком низко";
+                case TechniqueError.AttackWristBehind: return "Кисть отстаёт от точки удара";
+                case TechniqueError.AttackSwingTooSlow: return "Недостаточная скорость замаха";
+                case TechniqueError.AttackNoFollowThrough: return "Нет продолжения движения после удара";
                 case TechniqueError.TrackingLowConfidence: return "Камера плохо видела движение";
                 default: return "Не выявлена";
             }
