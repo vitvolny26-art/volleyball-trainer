@@ -1,0 +1,94 @@
+{
+  "removed": 74,
+  "triangles": 247814,
+  "villa_triangles": 110030,
+  "remaining_nodes": 47,
+  "blockedTrees": [
+    "Broadleaf tree 502",
+    "Broadleaf tree 503",
+    "Broadleaf tree 504"
+  ],
+  "asset": "modern-villa-garden.glb",
+  "source_model": "TripoSR (MIT, Stability AI/VAST-AI)",
+  "checkpoint_sha256": "429e2c6b22a0923967459de24d67f05962b235f79cde6b032aa7ed2ffcd970ee",
+  "texture_resolution": 2048,
+  "front_projection_iou": 0.9518174568466545,
+  "rear_projection_iou": 0.816936186004025,
+  "palms": 0,
+  "highrise_tiles": 0,
+  "court_geometry_modified": false,
+  "reference": "Four-view design sheet; generated isolated front and rear concept references; single-image neural geometry with front and rear UV projection",
+  "rear_geometry": "approximate, inferred by neural model",
+  "source_license": "MIT; garden previously attributed SCC CC BY 3.0 AU and Poly Haven CC0",
+  "cpu_model_seconds": 63.39739418029785,
+  "hill_triangles": 24336,
+  "placement": {
+    "center_x_m": -3,
+    "center_z_m": 36,
+    "base_y_m": 3.47,
+    "bbox_x_m": [
+      -11.183,
+      5.735
+    ],
+    "bbox_z_m": [
+      26.885,
+      44.897
+    ],
+    "front_direction": "+X, toward sea",
+    "rotation_relative_to_court_degrees": 90
+  },
+  "hill": {
+    "starts_z_m": 13.4,
+    "villa_plateau_y_m": 3.22,
+    "max_x_m": 11.9,
+    "broadleaf_placements": 8,
+    "texture": "CC0 grass source + adapted existing artistic mountain foliage/rock texture"
+  },
+  "distant_horizon": "existing artistic panorama with mountain-only added ridge; not photogrammetry",
+  "leveling": {
+    "raw_plane_slopes": [
+      -0.14437505040796997,
+      0.04207061821990704
+    ],
+    "raw_plane_tilt_degrees": 8.552047975628716,
+    "corrective_quaternion": [
+      -0.020859485385918943,
+      0.0,
+      0.07158414545596888,
+      0.9972164218407022
+    ],
+    "corrected_plane_slopes": [
+      -9.893774726029873e-05,
+      -4.204960965702165e-05
+    ],
+    "support_plane_y_m": 3.47,
+    "fit_cells": 94,
+    "foundation_bounds_m": [
+      [
+        -11.603454351568194,
+        1.95,
+        26.46493108357648
+      ],
+      [
+        6.154582439049188,
+        3.47,
+        45.31723938506005
+      ]
+    ],
+    "villa_bounds_m": [
+      [
+        -11.183454351568194,
+        3.0922832499133235,
+        -44.89723938506005
+      ],
+      [
+        5.734582439049188,
+        10.55949208895772,
+        -26.884931083576483
+      ]
+    ],
+    "fit_residual_rms_m": 0.07931632354171346,
+    "foundation_triangles": 28,
+    "note": "Rigid leveling of neural-reconstructed base plane; small surface irregularities remain. Foundation has exactly horizontal top."
+  }
+}

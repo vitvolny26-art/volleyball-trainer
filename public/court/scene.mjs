@@ -2,7 +2,6 @@
 import * as T from 'three';
 import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js';
 import {MeshoptDecoder} from 'three/addons/libs/meshopt_decoder.module.js';
-import {MODEL_NAMES,VOLUME_PROPS,fitValues} from './volume-resort.mjs';
 import {extractScanSources} from './scan-renderer.mjs';
 import {horizonMesh} from './distant-horizon.mjs';
 import {COURT,geometry} from './geometry.mjs';
@@ -17,7 +16,6 @@ import {SEA,SEA_VERTEX,SEA_FRAGMENT,seaMayBeVisible} from './sea-material.mjs';
 import {mountTraining} from './training-controls.mjs';
 import {netDetails,NET_MATERIALS,fabricPixels} from './net-detail.mjs';
 import {RESORT,RESORT_VERTEX,RESORT_FRAGMENT} from './resort-landscape.mjs';
-import {LEFT_FILES,LEFT_PROPS,propCorners} from './left-resort.mjs';
 let canvas=document.querySelector('canvas');
 const status=document.querySelector('#status');
 let renderer=null,software=null;
@@ -34,15 +32,14 @@ if(renderer){
 }else{
  // A failed WebGL initialization may have claimed this canvas; use a clean one.
  const replacement=canvas.cloneNode(false);canvas.replaceWith(replacement);canvas=replacement;
- software=createSoftwareRenderer(canvas,COURT);
+ software=createSoftwareRenderer(canvas,COURT);software.setScanAssets([]);
  document.querySelector('#rendererMode').textContent='3D · программный рендер';
 }
 const scene=new T.Scene();
 scene.background=new T.Color('#b9dbe9');
 scene.fog=new T.FogExp2('#c4dce4',.011);
 let skyDome=null,seaMaterial=null,seaSky=null;
-const photoScenery=new T.Group();scene.add(photoScenery);
-let volumeReady=false,scanReady=false;
+let villaReady=false;
 const skyAsset=new URL('./court/textures/'+SKY_FILE,document.baseURI).href;
 if(renderer){
  // Built-in sphere material avoids custom shader compatibility issues.
@@ -63,69 +60,21 @@ if(renderer){
   previous.dispose();seaSky=tex;if(seaMaterial)seaMaterial.uniforms.seaSky.value=tex;skyTex.dispose();canvas.dataset.skyMaterial='photo-webgl';
  },undefined,()=>{canvas.dataset.skyMaterial='gradient-fallback';});
 }
-const resortAsset=new URL('./court/textures/'+RESORT.file,document.baseURI).href;
+const resortAsset=new URL('./court/textures/resort-hillside-villa.webp',document.baseURI).href;
+const villaURL=new URL('./court/models/modern-villa-garden.glb',document.baseURI).href;
+// Keep only the distant fixed mountains while the villa loads. Never restore the discarded high-rises or palms.
 if(renderer){
  new T.TextureLoader().load(resortAsset,tex=>{
-  tex.colorSpace=T.SRGBColorSpace;tex.magFilter=T.LinearFilter;tex.minFilter=T.LinearMipmapLinearFilter;tex.anisotropy=Math.min(8,renderer.capabilities.getMaxAnisotropy());tex.needsUpdate=true;
-  const mesh=new T.Mesh(new T.PlaneGeometry(RESORT.right-RESORT.left,RESORT.top-RESORT.bottom),new T.ShaderMaterial({uniforms:{panorama:{value:tex}},vertexShader:RESORT_VERTEX,fragmentShader:RESORT_FRAGMENT,transparent:true,side:T.DoubleSide,depthWrite:true,fog:false,toneMapped:false}));
-  mesh.position.set((RESORT.left+RESORT.right)/2,(RESORT.bottom+RESORT.top)/2,-RESORT.depth);
-  photoScenery.add(mesh);if(!volumeReady)canvas.dataset.resortMaterial='photo-world-webgl';
- },undefined,()=>{canvas.dataset.resortMaterial='unavailable';});
-}
-function leftAsset(name){return new URL('./court/textures/'+name,document.baseURI).href;}
-if(renderer){
- const loader=new T.TextureLoader();
- Promise.all(Object.entries(LEFT_FILES).map(async([name,file])=>[name,await loader.loadAsync(leftAsset(file))])).then(entries=>{
-  const textures=Object.fromEntries(entries);
-  for(const tex of Object.values(textures)){tex.colorSpace=T.SRGBColorSpace;tex.magFilter=T.LinearFilter;tex.minFilter=T.LinearMipmapLinearFilter;tex.anisotropy=Math.min(8,renderer.capabilities.getMaxAnisotropy());tex.needsUpdate=true;}
-  for(const p of LEFT_PROPS){
-   const source=textures[p.type],tex=source.clone();
-   if(p.mirror){tex.repeat.x=-1;tex.offset.x=1;}
-   tex.needsUpdate=true;
-   const obj=new T.Mesh(new T.PlaneGeometry(p.w,p.h),new T.MeshBasicMaterial({map:tex,transparent:true,alphaTest:.04,side:T.DoubleSide,depthWrite:true,fog:false,toneMapped:false}));
-   obj.position.set(p.x,p.h/2-.025,-p.z);obj.rotation.y=p.angle;photoScenery.add(obj);
-   // Sun-projected alpha silhouette on the actual sand plane. Placement is
-   // independent of the camera and outside/alongside the free zone.
-   const vertices=propCorners(p,true).flatMap(([x,y,z])=>[x,y,-z]),geom=new T.BufferGeometry();
-   geom.setAttribute('position',new T.Float32BufferAttribute(vertices,3));
-   geom.setAttribute('uv',new T.Float32BufferAttribute(p.mirror?[1,0,0,0,0,1,1,1]:[0,0,1,0,1,1,0,1],2));
-   geom.setIndex([0,1,2,0,2,3]);
-   const shadow=new T.Mesh(geom,new T.ShaderMaterial({uniforms:{silhouette:{value:source},opacity:{value:p.type.startsWith('palm')?.28:p.type==='garden'?.22:.18}},vertexShader:`varying vec2 vUV;void main(){vUV=uv;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}`,fragmentShader:`uniform sampler2D silhouette;uniform float opacity;varying vec2 vUV;void main(){float a=texture2D(silhouette,vUV).a*opacity;if(a<.008)discard;gl_FragColor=vec4(.15,.16,.13,a);
- #include <colorspace_fragment>
-}`,transparent:true,depthWrite:false,side:T.DoubleSide,toneMapped:false}));
-   shadow.renderOrder=1;photoScenery.add(shadow);
-  }
-  if(!volumeReady)canvas.dataset.leftScenery='photo-cutouts-webgl';
- }).catch(()=>{canvas.dataset.leftScenery='unavailable';});
-}
-// The downloaded source geometry is loaded locally, atomically, and shared
-// between instances. Do not remove the legacy scenery until all models load.
-const volumeURL=file=>new URL('./court/models/'+file,document.baseURI).href;
-if(renderer){
+  tex.colorSpace=T.SRGBColorSpace;tex.magFilter=T.LinearFilter;tex.minFilter=T.LinearMipmapLinearFilter;
+  const a=horizonMesh(),g=new T.BufferGeometry();g.setAttribute('position',new T.Float32BufferAttribute(a.p,3));g.setAttribute('uv',new T.Float32BufferAttribute(a.uv,2));g.setIndex(a.indices);
+  const m=new T.ShaderMaterial({uniforms:{panorama:{value:tex}},vertexShader:RESORT_VERTEX,fragmentShader:RESORT_FRAGMENT,transparent:true,side:T.DoubleSide,depthWrite:true,fog:false,toneMapped:false});
+  const horizon=new T.Mesh(g,m);horizon.renderOrder=-3;scene.add(horizon);canvas.dataset.horizon='curved-world-arc';
+ });
  const loader=new GLTFLoader().setMeshoptDecoder(MeshoptDecoder);
- loader.loadAsync(volumeURL('mooloolaba-coast.glb')).then(gltf=>{
-  const root=gltf.scene;
-  new T.TextureLoader().load(resortAsset,tex=>{
-    tex.colorSpace=T.SRGBColorSpace;tex.magFilter=T.LinearFilter;tex.minFilter=T.LinearMipmapLinearFilter;
-    const a=horizonMesh(),g=new T.BufferGeometry();g.setAttribute('position',new T.Float32BufferAttribute(a.p,3));g.setAttribute('uv',new T.Float32BufferAttribute(a.uv,2));g.setIndex(a.indices);
-    const m=new T.ShaderMaterial({uniforms:{panorama:{value:tex}},vertexShader:RESORT_VERTEX,fragmentShader:RESORT_FRAGMENT,transparent:true,side:T.DoubleSide,depthWrite:true,fog:false,toneMapped:false});
-    const horizon=new T.Mesh(g,m);horizon.renderOrder=-3;scene.add(horizon);canvas.dataset.horizon='curved-world-arc';
-  });
-  root.traverse(o=>{if(o.isMesh){o.material.toneMapped=Boolean(o.material.isMeshStandardMaterial);o.material.fog=true;if(o.material.map)o.material.map.anisotropy=Math.min(8,renderer.capabilities.getMaxAnisotropy());}});
-  scene.add(root);volumeReady=scanReady=true;photoScenery.visible=false;
-  canvas.dataset.leftScenery=canvas.dataset.resortMaterial='photogrammetry-webgl';canvas.dataset.scanAssets='ready';
- }).catch(e=>{canvas.dataset.scanAssets='unavailable';console.warn('Scan unavailable; retaining legacy scenery',e);
- return Promise.all(MODEL_NAMES.map(async n=>[n,(await loader.loadAsync(volumeURL(n+'.glb'))).scene])).then(entries=>{
-  const sources=Object.fromEntries(entries),root=new T.Group();
-  for(const spec of VOLUME_PROPS){
-   const original=sources[spec.type],bounds=new T.Box3().setFromObject(original),f=fitValues(bounds,spec);
-   const item=original.clone(true);item.scale.setScalar(f.scale);item.position.set(f.x,f.y,f.z);
-   item.traverse(o=>{if(o.isMesh){o.castShadow=!['hill','cliff'].includes(spec.type);o.receiveShadow=true;}});
-   const placement=new T.Group();placement.add(item);placement.position.set(spec.x,0,-spec.z);placement.rotation.y=spec.angle;root.add(placement);
-  }
-  scene.add(root);photoScenery.visible=false;volumeReady=true;renderer.shadowMap.needsUpdate=true;
-  canvas.dataset.leftScenery='gltf-volume-webgl';canvas.dataset.resortMaterial='gltf-volume-webgl';
- }).catch(e=>{canvas.dataset.volumeError='asset-load';console.warn('COURT volume models unavailable; photo scenery retained',e);});});
+ loader.loadAsync(villaURL).then(gltf=>{
+  const root=gltf.scene;root.traverse(o=>{if(o.isMesh){o.material.toneMapped=Boolean(o.material.isMeshStandardMaterial);o.material.fog=true;o.castShadow=o.name.startsWith('Villa');o.receiveShadow=true;if(o.material.map)o.material.map.anisotropy=Math.min(8,renderer.capabilities.getMaxAnisotropy());}});
+  scene.add(root);villaReady=true;renderer.shadowMap.needsUpdate=true;canvas.dataset.villaAssets='ready';canvas.dataset.leftScenery='villa-garden-webgl';
+ }).catch(e=>{canvas.dataset.villaAssets='unavailable';console.warn('Villa unavailable; retaining empty landscape',e);});
 }
 scene.add(new T.HemisphereLight('#e5f4ff','#ad977a',1.7));
 const sun=new T.DirectionalLight('#fff5de',2.25);sun.position.set(-10,20,-12);sun.castShadow=true;sun.shadow.mapSize.set(2048,2048);sun.shadow.bias=-.00015;sun.shadow.normalBias=.018;Object.assign(sun.shadow.camera,{left:-16,right:16,top:18,bottom:-18,near:1,far:55});scene.add(sun);
@@ -272,15 +221,13 @@ function resize(){const {clientWidth:w,clientHeight:h}=canvas;if(w&&h){if(render
 new ResizeObserver(resize).observe(canvas);
 rebuild('men');reset('overview');resize();
 if(software){
+ software.setScanAssets([]);canvas.dataset.villaAssets='loading';
  const loader=new GLTFLoader().setMeshoptDecoder(MeshoptDecoder);
- loader.loadAsync(volumeURL('mooloolaba-coast.glb')).then(gltf=>{
-  software.setScanAssets(extractScanSources(T,gltf.scene));scanReady=true;canvas.dataset.scanAssets='ready';
-  canvas.dataset.leftScenery=canvas.dataset.resortMaterial='photogrammetry-cpu';drawSoftware();
- }).catch(e=>{canvas.dataset.scanAssets='unavailable';console.warn('Scan unavailable; retaining legacy scenery',e);
- return fetch(volumeURL('volume-proxies.json')).then(r=>{if(!r.ok)throw Error('volume proxy HTTP '+r.status);return r.json();}).then(data=>{software.setVolumeAssets(data);canvas.dataset.volumeAssets='mesh-proxies-ready';drawSoftware();}).catch(()=>{canvas.dataset.volumeAssets='unavailable';});});
+ loader.loadAsync(villaURL).then(gltf=>{
+  software.setScanAssets(extractScanSources(T,gltf.scene));villaReady=true;canvas.dataset.villaAssets='ready';canvas.dataset.leftScenery=canvas.dataset.resortMaterial='villa-garden-cpu';drawSoftware();
+ }).catch(e=>{canvas.dataset.villaAssets='unavailable';console.warn('Villa unavailable; retaining empty landscape',e);});
  loadSoftwareSand();
- Promise.all(Object.entries(LEFT_FILES).map(([name,file])=>new Promise((resolve,reject)=>{const img=new Image();img.onload=()=>resolve([name,img]);img.onerror=reject;img.src=leftAsset(file);}))).then(entries=>{software.setLeftImages(Object.fromEntries(entries));if(!scanReady)canvas.dataset.leftScenery='photo-cutouts-cpu';drawSoftware();}).catch(()=>{canvas.dataset.leftScenery='unavailable';});
- const resort=new Image();resort.onload=()=>{try{software.setResortImage(resort);if(!scanReady)canvas.dataset.resortMaterial='photo-world-cpu';drawSoftware();}catch{canvas.dataset.resortMaterial='unavailable';}};
+ const resort=new Image();resort.onload=()=>{try{software.setResortImage(resort);if(!villaReady)canvas.dataset.resortMaterial='distant-world-arc';drawSoftware();}catch{canvas.dataset.resortMaterial='unavailable';}};
  resort.onerror=()=>{canvas.dataset.resortMaterial='unavailable';};resort.src=resortAsset;
  const photo=new Image();photo.onload=()=>{try{software.setSkyImage(photo);canvas.dataset.skyMaterial='photo-cpu';drawSoftware();}catch{canvas.dataset.skyMaterial='gradient-fallback';}};
  photo.onerror=()=>{canvas.dataset.skyMaterial='gradient-fallback';};photo.src=skyAsset;

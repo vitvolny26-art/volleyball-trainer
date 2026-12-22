@@ -6,24 +6,23 @@ import {MeshoptDecoder} from 'three/addons/libs/meshopt_decoder.module.js';
 import * as T from 'three';
 import {HORIZON,horizonMesh,horizonUV} from '../public/court/distant-horizon.mjs';
 import {clipTextured,rasterTriangle,textureMaterial} from '../public/court/scan-renderer.mjs';
-test('local photogrammetry crop has original texture, legal clearance, source attribution and exact decoded geometry',async()=>{
- globalThis.self=globalThis;
- // Geometry-only CI fixture: real embedded image decoding is separately checked
- // by the local software render; no GPU or network required here.
- globalThis.createImageBitmap=async()=>({width:1,height:1,close(){}});
- const root=new URL('../public/court/models/',import.meta.url),meta=JSON.parse(readFileSync(new URL('mooloolaba-coast-source.json',root),'utf8')),b=readFileSync(new URL('mooloolaba-coast.glb',root));
- assert.match(meta.license,/CC BY 3\.0/);assert.match(meta.source_item,/401cc0889b464d4bbf99c79a21819c24/);
- assert.equal(b.toString('ascii',0,4),'glTF');assert.equal(b.readUInt32LE(4),2);
- assert.ok(b.length<18_000_000);
+test('modern villa is a true textured 3D mesh outside the playing zone, no palms or high-rises and no legacy fallback',async()=>{
+ globalThis.self=globalThis;globalThis.createImageBitmap=async()=>({width:1,height:1,close(){}});
+ const root=new URL('../public/court/models/',import.meta.url),meta=JSON.parse(readFileSync(new URL('modern-villa-garden-source.json',root),'utf8')),b=readFileSync(new URL('modern-villa-garden.glb',root));
+ assert.equal(meta.palms,0);assert.equal(meta.highrise_tiles,0);assert.match(meta.source_model,/TripoSR/);assert.equal(meta.texture_resolution,2048);
+ assert.equal(b.toString('ascii',0,4),'glTF');assert.equal(b.readUInt32LE(4),2);assert.ok(b.length<12_000_000);
  const gltf=await new GLTFLoader().setMeshoptDecoder(MeshoptDecoder).parseAsync(b.buffer.slice(b.byteOffset,b.byteOffset+b.byteLength),'');
- gltf.scene.updateMatrixWorld(true);let tris=0,meshes=0,verts=0,tiles=0,scanTriangles=0,bark=0;
- gltf.scene.traverse(n=>{if(!n.isMesh)return;meshes++;const p=n.geometry.getAttribute('position'),uv=n.geometry.getAttribute('uv'),a=n.geometry.getAttribute('color');
-  assert.ok(p.count&&uv.count&&a.itemSize===4, n.name); const count=(n.geometry.index?.count??p.count)/3;tris+=count;
-  const scan=n.name.startsWith('Coast'),shadow=n.name.includes('shadow');if(scan){tiles++;scanTriangles+=count;assert.ok(n.material.map);}
-  if(n.name.includes('trunk')){bark++;assert.ok(n.material.normalMap&&n.geometry.getAttribute('normal'));}
-  const v=new T.Vector3();for(let i=0;i<p.count;i++){v.fromBufferAttribute(p,i).applyMatrix4(n.matrixWorld);assert.ok(scan?v.x<=-58.9:shadow?v.y<=.012:v.x<=-9||Math.abs(v.z)>=13,n.name+' '+JSON.stringify(v.toArray()));assert.ok(Number.isFinite(v.y)&&Number.isFinite(v.z));verts++;}
+ gltf.scene.updateMatrixWorld(true);let tris=0,neural=0,meshes=0,verts=0,villas=0,hills=0,hillTris=0,foundationTop=0,foundationTris=0;
+ gltf.scene.traverse(n=>{if(!n.isMesh)return;meshes++;const p=n.geometry.getAttribute('position'),uv=n.geometry.getAttribute('uv'),normal=n.geometry.getAttribute('normal');
+  assert.doesNotMatch(n.name,/^(Coast|Palm|Garden_foliage|Vegetation_ground_shadows)/);
+  assert.ok(p.count&&(!n.material.map||uv?.count),n.name);const count=(n.geometry.index?.count??p.count)/3;tris+=count;
+  if(n.name.startsWith('Villa_neural')){villas++;neural+=count;assert.ok(normal?.count&&n.material.isMeshStandardMaterial&&n.material.map);const bounds=new T.Box3().setFromObject(n,true);assert.ok(bounds.max.z<=-26.8&&bounds.min.z<=-44.8&&bounds.min.y>=3.05&&bounds.max.y<12);const forward=new T.Vector3(0,0,1).applyQuaternion(n.quaternion);assert.ok(forward.x>.98);const q0=new T.Quaternion(0,Math.SQRT1_2,0,Math.SQRT1_2);const localNormal=new T.Vector3(-meta.leveling.raw_plane_slopes[0],1,meta.leveling.raw_plane_slopes[1]).normalize().applyQuaternion(q0.invert());assert.ok(localNormal.applyQuaternion(n.quaternion).distanceTo(new T.Vector3(0,1,0))<1e-6);}
+  if(n.name.startsWith('Hillside_terrain')){hills++;hillTris+=count;const bounds=new T.Box3().setFromObject(n);assert.ok(bounds.max.z<=-13.3&&bounds.max.x<=12.0&&bounds.max.y>6);}
+  if(n.material.name.includes('Horizontal warm stone terrace')){foundationTop++;for(let i=0;i<p.count;i++){const vv=new T.Vector3().fromBufferAttribute(p,i).applyMatrix4(n.matrixWorld);assert.ok(Math.abs(vv.y-meta.leveling.support_plane_y_m)<1e-5);}}if(n.material.name.includes('stone terrace')||n.material.name.includes('Stone retaining wall'))foundationTris+=count;
+  const v=new T.Vector3();for(let i=0;i<p.count;i++){v.fromBufferAttribute(p,i).applyMatrix4(n.matrixWorld);assert.ok(v.x<=-9||Math.abs(v.z)>=13,n.name+' '+JSON.stringify(v.toArray()));assert.ok(Number.isFinite(v.y)&&Number.isFinite(v.z));verts++;}
  });
- assert.equal(tiles,meta.tiles.length);assert.equal(scanTriangles,meta.scan_triangles);assert.equal(tris,meta.triangles);assert.equal(bark,15);assert.ok(meshes>tiles);assert.ok(verts>20000);
+ assert.equal(foundationTop,1);assert.equal(foundationTris,meta.leveling.foundation_triangles);assert.ok(meta.leveling.corrected_plane_slopes.every(s=>Math.abs(s)<.001));assert.equal(villas,1);assert.equal(hills,1);assert.equal(hillTris,meta.hill_triangles);assert.equal(neural,meta.villa_triangles);assert.equal(tris,meta.triangles);assert.ok(meshes>villas&&verts>20000);
+ const scene=readFileSync(new URL('../public/court/scene.mjs',import.meta.url),'utf8');assert.match(scene,/modern-villa-garden\.glb/);assert.doesNotMatch(scene,/mooloolaba-coast\.glb|volume-proxies\.json|LEFT_FILES|VOLUME_PROPS/);assert.match(scene,/software\.setScanAssets\(\[\]\)/);
 });
 test('photo scan near clipping carries UV and alpha without inventing geometry',()=>{
  const shape=clipTextured([[0,0,.03,0,0,1,.2],[1,0,1,1,0,1,1],[0,1,1,0,1,1,.6]]);

@@ -317,15 +317,15 @@ export function createSoftwareRenderer(canvas,c){
   const sky=ctx.createLinearGradient(0,0,0,h);sky.addColorStop(0,'#5a9ed0');sky.addColorStop(.60,'#d7e8eb');sky.addColorStop(1,'#e5e9e3');ctx.fillStyle=sky;ctx.fillRect(0,0,w,h);
   if(skyPhoto)drawSkyPhoto(s,w,h,fov);
   const meshMode=!scanParts&&!!volumeFaces&&useVolumeProxy(s);if(scanParts)drawDistantHorizon(s,w,h,fov);else if(!meshMode)drawResort(s,w,h,fov);
-  if(canvas.dataset)canvas.dataset.volumeView=scanParts?'photogrammetry-cpu':meshMode?'mesh-proxy-cpu':'photo-eye-level-cpu';
+  if(canvas.dataset)canvas.dataset.volumeView=scanParts?'textured-world-mesh-cpu':meshMode?'mesh-proxy-cpu':'photo-eye-level-cpu';
   const pr=p=>projectView(p,w,h,fov),view=p=>cameraPoint(p,s);
   const polygon=item=>{const points=clipNear(item.vertices.map(view));if(points.length<3)return null;return {points:points.map(pr),color:item.color,depth:points.reduce((a,p)=>a+p[2],0)/points.length};};
   const paint=p=>{ctx.beginPath();p.points.forEach((v,i)=>{if(i===0)ctx.moveTo(v[0],v[1]);else ctx.lineTo(v[0],v[1]);});ctx.closePath();ctx.fillStyle=p.color;ctx.fill();};
   const land=polygon(model.floor[0]);if(land)paint(land);
   if(photo)drawPhoto(s,w,h,fov);
   if(!photo){const p=polygon(model.floor[1]);if(p)paint(p);}
-  if(scanParts)drawScan(s,w,h,fov);
   drawSea(s,w,h,fov,time);
+  if(scanParts)drawScan(s,w,h,fov);
   if(!scanParts){if(meshMode)drawVolume(s,w,h,fov);else drawLeft(s,w,h,fov);}
   // World-anchored grains change size and location with camera perspective.
   for(const light of [false,true]){ctx.beginPath();
