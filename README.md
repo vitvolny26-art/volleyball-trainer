@@ -27,3 +27,11 @@ New 8192 x 4096 real Mondello coastal panorama (distant sky, mountains, vegetati
 QA: Game View and camera 1920 x 1080, renderScale=1, actual capture source screen Full HD. Sampled smooth FPS 43.6 after all visuals (before optimization ~23 at Full HD); no sustained benchmark claimed. F switched to +9m facing 180 degrees; 50 arm bones still present; console 0 errors. Hands remain the temporary model; not final character art. Native editor verified; WebGL export not tested.
 
 Rebuild after COURT001: AgentScripts/CourtVisuals002.cs -> CourtVisuals002.Apply. Sources and CC0 licenses in Assets/ThirdParty/PolyHaven/SOURCES.txt.
+
+## HANDS001 - articulated volleyball arms (2026-12-22)
+
+Replaced the visible 1,200-triangle WRAD placeholder with para's CC0 first-person arms (https://opengameart.org/content/fps-arms-rigged-only). The original author's page and CC0 license were checked; raw FBX and 1024 x 1024 skin texture plus source credit are included in Assets/ThirdParty/ParaArms. 4,600 vertices, 8,152 triangles, 50 mapped bones and 30 articulated finger segments. The previously visible mesh is disabled but preserved as a reversible fallback.
+
+VolleyballHandRig.cs solves two-bone shoulder/elbow/wrist poses in eye camera space with anatomically bounded reach. The independent FBX hand-controls are explicitly moved to solved wrists; avoids unnatural outward/cut/clipped appearance. Ready position is symmetric and leaves the net and play space clear. Pose() allows independent wrist/direction targets; no live camera or ball physics yet. No collisions on the visual hand rig. CourtPlayer and COURT002 camera settings unchanged. Rebuild with Hands001Builder.Build once runtime script has compiled.
+
+QA: native Full HD 1920 x 1080; both sides captured, F switches to +9m; camera-child attachment verified; 0 console errors. Tested right wrist from (0.230,-0.210,0.430) to (0.140,-0.050,0.430) and exact reset, left symmetric; no colliders. Approx. 43.6 FPS sample. Native editor verified; WebGL export not tested. Next: volleyball-specific receive/set/serve poses, animation and BALL001.
