@@ -83,7 +83,7 @@ if(renderer){
    geom.setAttribute('position',new T.Float32BufferAttribute(vertices,3));
    geom.setAttribute('uv',new T.Float32BufferAttribute(p.mirror?[1,0,0,0,0,1,1,1]:[0,0,1,0,1,1,0,1],2));
    geom.setIndex([0,1,2,0,2,3]);
-   const shadow=new T.Mesh(geom,new T.ShaderMaterial({uniforms:{silhouette:{value:source},opacity:{value:p.type==='palm'?.28:.18}},vertexShader:`varying vec2 vUV;void main(){vUV=uv;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}`,fragmentShader:`uniform sampler2D silhouette;uniform float opacity;varying vec2 vUV;void main(){float a=texture2D(silhouette,vUV).a*opacity;if(a<.008)discard;gl_FragColor=vec4(.15,.16,.13,a);
+   const shadow=new T.Mesh(geom,new T.ShaderMaterial({uniforms:{silhouette:{value:source},opacity:{value:p.type.startsWith('palm')?.28:p.type==='garden'?.22:.18}},vertexShader:`varying vec2 vUV;void main(){vUV=uv;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}`,fragmentShader:`uniform sampler2D silhouette;uniform float opacity;varying vec2 vUV;void main(){float a=texture2D(silhouette,vUV).a*opacity;if(a<.008)discard;gl_FragColor=vec4(.15,.16,.13,a);
  #include <colorspace_fragment>
 }`,transparent:true,depthWrite:false,side:T.DoubleSide,toneMapped:false}));
    shadow.renderOrder=1;scene.add(shadow);

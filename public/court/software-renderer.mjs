@@ -176,7 +176,7 @@ export function createSoftwareRenderer(canvas,c){
      for(let x=sh.minX;x<=sh.maxX;x++,wx+=row.dx,wz+=row.dz){
       const uv=shadowUV(p,wx,wz);if(!uv)continue;
       const i=sample(img,uv[0],uv[1]),j=4*(y*rw+x);
-      blendPixel(shade.data,j,47,45,38,img.pixels[i+3]/255*(p.type==='palm'?.28:.18));
+      blendPixel(shade.data,j,47,45,38,img.pixels[i+3]/255*(p.type.startsWith('palm')?.28:p.type==='garden'?.22:.18));
      }
     }
    }

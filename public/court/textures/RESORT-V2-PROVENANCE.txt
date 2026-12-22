@@ -1,0 +1,4 @@
+Original fictional landscape and plant artwork generated for Volleyball Trainer using ImageGen (2026-12-22). Not photographs of actual named resorts.
+resort-cliffs-v2.webp: transparent 2172x724 panorama of nearby green limestone cliffs with distinct stepped modern hotel, terracotta villa cluster, glass hotel, hacienda and colorful cottages. No cloud, sky or fog in this alpha silhouette. WebP 81.
+resort-coconut-v2.webp, resort-date-v2.webp, resort-fan-v2.webp, resort-garden-v2.webp: an original 2172x724 transparent sprite atlas split at transparent gutters, tight alpha framing, WebP 82. Straight coconut, curved date and broad fan palm, garden with monstera, ferns, bougainvillea and hibiscus. The first-generation palm and villa remain unchanged.
+All scenery world-fixed outside the playable metric court. No changes to collision or volleyball physics.
