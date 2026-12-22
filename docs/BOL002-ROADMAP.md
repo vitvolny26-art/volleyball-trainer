@@ -13,7 +13,7 @@
 3. **BOL002.3 — Magnus**: сила от угловой скорости и направления полёта. Реализовано.
 4. **BOL002.4 — float serve**: seeded deterministic wobble для мяча с малым spin. Реализовано как первый прототип.
 5. **BOL002.5 — интегратор**: fixed timestep, без зависимости от renderer. Реализовано.
-6. **BOL002.6 — contact solver**: swept sphere/capsule, скорость поверхности рук и импульс контакта. Следующий этап.
+6. **BOL002.6 — contact solver**: swept sphere/capsule, скорость поверхности рук и импульс контакта. Реализован первый moving-platform solver.
 7. **BOL002.7 — Unity adapter**: `BallIntegrator.cs`, `VolleyballAerodynamics.cs`, NUnit EditMode tests. Ожидает Unity-проект.
 8. **BOL002.8 — calibration**: сравнение траекторий с видео реальных float/topspin/serve и подбор `Cd/Cl`.
 
