@@ -9,6 +9,7 @@ public sealed class CourtPrototypeControls : MonoBehaviour
     private void Start()
     {
         cameras = FindObjectsByType<Camera>(FindObjectsSortMode.None);
+        System.Array.Sort(cameras, (a, b) => string.CompareOrdinal(a.name, b.name));
         activeCamera = 0;
         ActivateCamera();
     }
@@ -17,9 +18,22 @@ public sealed class CourtPrototypeControls : MonoBehaviour
     {
         var horizontal = Input.GetAxisRaw("Horizontal");
         var vertical = Input.GetAxisRaw("Vertical");
-        transform.Translate(new Vector3(horizontal, 0f, vertical).normalized * moveSpeed * Time.deltaTime, Space.World);
+        var direction = new Vector3(horizontal, 0f, vertical).normalized;
 
-        if (Input.GetKeyDown(KeyCode.Tab))
+        if (direction.sqrMagnitude > 0f && cameras.Length > 0)
+        {
+            var active = cameras[activeCamera];
+            var forward = active.transform.forward;
+            forward.y = 0f;
+            forward.Normalize();
+            var right = active.transform.right;
+            right.y = 0f;
+            right.Normalize();
+            active.transform.position += (right * direction.x + forward * direction.z) * moveSpeed * Time.deltaTime;
+            active.transform.LookAt(Vector3.up);
+        }
+
+        if (Input.GetKeyDown(KeyCode.Tab) && cameras.Length > 0)
         {
             activeCamera = (activeCamera + 1) % cameras.Length;
             ActivateCamera();
