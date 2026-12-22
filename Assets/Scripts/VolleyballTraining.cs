@@ -396,9 +396,9 @@ public sealed class VolleyballTraining : MonoBehaviour
             Vector3.Distance(preview.TrainingContact,actualContact)<=PositionTolerance(Difficulty);
         validContact=inTime&&positioned&&handsReady&&(Lesson!=G.Bump||contactAt-handsRaisedAt>=.20f);
         hasTechniqueEvaluation=false;
-        if(Lesson==G.Bump){
+        if(Lesson==G.Bump||Lesson==G.Set){
             var contactEvent=new VolleyballTrainer.Technique.TechniqueContactEvent{
-                action=VolleyballTrainer.Technique.TechniqueAction.ForearmPass,
+                action=Lesson==G.Bump?VolleyballTrainer.Technique.TechniqueAction.ForearmPass:VolleyballTrainer.Technique.TechniqueAction.OverheadSet,
                 timestamp=Time.timeAsDouble,
                 ballPosition=preview.TrainingContact,
                 ballVelocity=Vector3.zero,
@@ -410,9 +410,11 @@ public sealed class VolleyballTraining : MonoBehaviour
                 squatDepth=0f,
                 confidence=1f,
                 contactDetected=validContact,
-                contactOnForearms=handsReady
+                contactOnForearms=Lesson==G.Bump&&handsReady
             };
-            lastTechniqueEvaluation=VolleyballTrainer.Technique.TechniqueContactEvaluator.EvaluateForearmPass(contactEvent);
+            lastTechniqueEvaluation=Lesson==G.Bump
+                ?VolleyballTrainer.Technique.TechniqueContactEvaluator.EvaluateForearmPass(contactEvent)
+                :VolleyballTrainer.Technique.TechniqueContactEvaluator.EvaluateOverheadSet(contactEvent);
             techniqueStats.Record(lastTechniqueEvaluation);
             hasTechniqueEvaluation=true;
         }
@@ -449,7 +451,7 @@ public sealed class VolleyballTraining : MonoBehaviour
         plannedSuccess=validContact&&(!netPath.HitMesh||Lesson!=G.Serve&&netPath.Contacts[0].time>resultTime)&&side&&Mathf.Abs(flightEnd.x)<=4f&&zone&&(Lesson==G.Serve?netPath.CrossedAboveNet(Sign):flightEnd.y>2.3f);
         if(netPath.HitNet)Message=plannedSuccess?"Касание сетки — мяч в цели!":netPath.HitMesh?"Отскок от сетки":"Касание края сетки";
         else if(validContact)Message=plannedSuccess?"Точно в цель!":!side||Mathf.Abs(flightEnd.x)>4f?"Аут / неверная сторона":"Мимо целевой зоны";
-        if(Lesson==G.Bump&&hasTechniqueEvaluation&&lastTechniqueEvaluation.Feedback.IsEvaluable&&
+        if((Lesson==G.Bump||Lesson==G.Set)&&hasTechniqueEvaluation&&lastTechniqueEvaluation.Feedback.IsEvaluable&&
             lastTechniqueEvaluation.Feedback.PrimaryError!=VolleyballTrainer.Technique.TechniqueError.None)
             Message += " · " + lastTechniqueEvaluation.Feedback.Message;
         flightClock=0;State=Round.Flight;
@@ -570,9 +572,9 @@ public sealed class VolleyballTraining : MonoBehaviour
             if((State==Round.Feedback||State==Round.Completed)&&GUI.Button(new Rect(28,y+120,220,30),
                 State==Round.Completed?"Повторить урок":"Следующее действие",helpButton))NextAction();
             GUI.Label(new Rect(28,y+154,320,20),"F1–F3 сложность · Enter повтор",small);
-            if(Lesson==G.Bump&&State==Round.Completed&& !string.IsNullOrEmpty(techniqueSummary))
+            if((Lesson==G.Bump||Lesson==G.Set)&&State==Round.Completed&& !string.IsNullOrEmpty(techniqueSummary))
                 DrawTechniqueSummary(y+184);
-            else if(Lesson==G.Bump&&State==Round.Feedback&&hasTechniqueEvaluation)
+            else if((Lesson==G.Bump||Lesson==G.Set)&&State==Round.Feedback&&hasTechniqueEvaluation)
                 DrawTechniqueFeedback(y+184);
         }
         if(TrainingActive)DrawHelp(scale);
