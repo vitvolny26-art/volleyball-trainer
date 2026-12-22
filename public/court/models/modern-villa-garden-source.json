@@ -1,94 +1,56 @@
 {
   "removed": 74,
-  "triangles": 247814,
-  "villa_triangles": 110030,
-  "remaining_nodes": 47,
   "blockedTrees": [
     "Broadleaf tree 502",
     "Broadleaf tree 503",
     "Broadleaf tree 504"
   ],
   "asset": "modern-villa-garden.glb",
-  "source_model": "TripoSR (MIT, Stability AI/VAST-AI)",
-  "checkpoint_sha256": "429e2c6b22a0923967459de24d67f05962b235f79cde6b032aa7ed2ffcd970ee",
-  "texture_resolution": 2048,
-  "front_projection_iou": 0.9518174568466545,
-  "rear_projection_iou": 0.816936186004025,
   "palms": 0,
   "highrise_tiles": 0,
   "court_geometry_modified": false,
-  "reference": "Four-view design sheet; generated isolated front and rear concept references; single-image neural geometry with front and rear UV projection",
-  "rear_geometry": "approximate, inferred by neural model",
-  "source_license": "MIT; garden previously attributed SCC CC BY 3.0 AU and Poly Haven CC0",
-  "cpu_model_seconds": 63.39739418029785,
+  "source_license": "Owner-supplied reference, limited to this project; garden previously attributed SCC CC BY 3.0 AU and Poly Haven CC0",
   "hill_triangles": 24336,
-  "placement": {
-    "center_x_m": -3,
-    "center_z_m": 36,
-    "base_y_m": 3.47,
-    "bbox_x_m": [
-      -11.183,
-      5.735
-    ],
-    "bbox_z_m": [
-      26.885,
-      44.897
-    ],
-    "front_direction": "+X, toward sea",
-    "rotation_relative_to_court_degrees": 90
-  },
   "hill": {
     "starts_z_m": 13.4,
     "villa_plateau_y_m": 3.22,
     "max_x_m": 11.9,
     "broadleaf_placements": 8,
-    "texture": "CC0 grass source + adapted existing artistic mountain foliage/rock texture"
+    "texture": "CC0 grass source + adapted existing artistic mountain foliage/rock texture",
+    "contact_shading": "Soft local vertex-color shadow derived from architecture footprint; geometry unchanged."
   },
   "distant_horizon": "existing artistic panorama with mountain-only added ridge; not photogrammetry",
-  "leveling": {
-    "raw_plane_slopes": [
-      -0.14437505040796997,
-      0.04207061821990704
-    ],
-    "raw_plane_tilt_degrees": 8.552047975628716,
-    "corrective_quaternion": [
-      -0.020859485385918943,
-      0.0,
-      0.07158414545596888,
-      0.9972164218407022
-    ],
-    "corrected_plane_slopes": [
-      -9.893774726029873e-05,
-      -4.204960965702165e-05
-    ],
-    "support_plane_y_m": 3.47,
-    "fit_cells": 94,
-    "foundation_bounds_m": [
-      [
-        -11.603454351568194,
-        1.95,
-        26.46493108357648
-      ],
-      [
-        6.154582439049188,
-        3.47,
-        45.31723938506005
-      ]
-    ],
-    "villa_bounds_m": [
-      [
-        -11.183454351568194,
-        3.0922832499133235,
-        -44.89723938506005
-      ],
-      [
-        5.734582439049188,
-        10.55949208895772,
-        -26.884931083576483
-      ]
-    ],
-    "fit_residual_rms_m": 0.07931632354171346,
-    "foundation_triangles": 28,
-    "note": "Rigid leveling of neural-reconstructed base plane; small surface irregularities remain. Foundation has exactly horizontal top."
-  }
+  "source_model": "Measured architectural mesh; original four-view design reference material projection and procedural PBR detail",
+  "reference": "Owner-provided four-view modern villa: individually mapped photographic glazing and wood/stone details, generated neutral concrete, deck and water textures, orthogonal model built from measured metric building sections. Not a neural reconstruction and not a real installed building.",
+  "reference_sha256": "4dd840f0df84bbfb2910292c4e5a2f7bbbfe7e98ea04493836114bf388efb1a1",
+  "triangles": 151128,
+  "villa_triangles": 13372,
+  "architectural_mesh_groups": 6,
+  "remaining_nodes": 51,
+  "material_count": 33,
+  "building_levels": {
+    "world_ground_m": 3.22,
+    "deck_m": 5.398,
+    "upper_floor_m": 7.99,
+    "max_roof_m": 10.753,
+    "pool_water_top_m": 5.444800000000001
+  },
+  "placement": {
+    "center_x_m": -3,
+    "center_z_m": 36,
+    "base_y_m": 3.22,
+    "front_direction": "+X, toward sea",
+    "rotation_relative_to_court_degrees": 90,
+    "foundation": "Stepped structural masonry, pool retaining wall, partially embedded in hillside. No broad artificial support slab."
+  },
+  "architecture_features": [
+    "three interconnected facade volumes",
+    "separate lower and upper glass curtain wall surfaces",
+    "real cantilevered roofs and wraparound balcony",
+    "wood louvers",
+    "stepped infinity pool and outdoor deck",
+    "external masonry stairs and lounge furniture",
+    "17 terrain-aligned shrub groups plus planted retaining beds"
+  ],
+  "previous_neural_asset": "superseded by orthogonal model; no rounded or warped neural surfaces in active scene"
 }
