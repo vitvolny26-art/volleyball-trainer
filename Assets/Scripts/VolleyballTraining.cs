@@ -512,19 +512,27 @@ public sealed class VolleyballTraining : MonoBehaviour
     void DrawTechniqueFeedback(float top)
     {
         float panelWidth=335f;
-        GUI.Box(new Rect(16,top,panelWidth,112),"");
+        GUI.Box(new Rect(16,top,panelWidth,166),"");
         GUI.Label(new Rect(27,top+6,panelWidth-22,22),"ТЕХНИКА",title);
+        var contact=lastTechniqueEvaluation.Contact;
         var feedback=lastTechniqueEvaluation.Feedback;
+        string metrics=string.Format(
+            "Timing: {0:+0.000;-0.000;0.000} s   Высота: {1:0.00} м\nСкорость руки: {2:0.00} м/с   Присед: {3:0.00} м",
+            contact.timingErrorSeconds,
+            contact.contactHeight,
+            contact.handVelocity.magnitude,
+            contact.squatDepth);
+        GUI.Label(new Rect(27,top+31,panelWidth-22,40),metrics,small);
         if(!feedback.IsEvaluable){
-            GUI.Label(new Rect(27,top+31,panelWidth-22,22),"Оценка: недостаточно данных",label);
-            GUI.Label(new Rect(27,top+57,panelWidth-22,40),feedback.Message,helpText);
+            GUI.Label(new Rect(27,top+75,panelWidth-22,22),"Оценка: недостаточно данных",label);
+            GUI.Label(new Rect(27,top+101,panelWidth-22,52),feedback.Message,helpText);
             return;
         }
         string status=feedback.PrimaryError==VolleyballTrainer.Technique.TechniqueError.None
             ?"✓ Техника выглядит корректно"
             :"Ошибка: "+feedback.Message;
-        GUI.Label(new Rect(27,top+31,panelWidth-22,24),status,label);
-        GUI.Label(new Rect(27,top+57,panelWidth-22,42),"Исправление: "+feedback.Correction,helpText);
+        GUI.Label(new Rect(27,top+75,panelWidth-22,24),status,label);
+        GUI.Label(new Rect(27,top+101,panelWidth-22,52),"Исправление: "+feedback.Correction,helpText);
     }
     void OnGUI(){
         if(title==null){title=new GUIStyle(GUI.skin.label){fontSize=22,fontStyle=FontStyle.Bold};title.normal.textColor=Color.white;label=new GUIStyle(GUI.skin.label){fontSize=14};label.normal.textColor=Color.white;large=new GUIStyle(GUI.skin.label){fontSize=32,fontStyle=FontStyle.Bold};large.normal.textColor=Color.white;small=new GUIStyle(GUI.skin.label){fontSize=12};small.normal.textColor=Color.white;helpText=new GUIStyle(GUI.skin.label){fontSize=14,wordWrap=true};helpText.normal.textColor=Color.white;helpButton=new GUIStyle(GUI.skin.button);Font f=Resources.Load<Font>("Fonts/NotoSans-Regular");if(f!=null){title.font=label.font=large.font=small.font=helpText.font=helpButton.font=f;}}
