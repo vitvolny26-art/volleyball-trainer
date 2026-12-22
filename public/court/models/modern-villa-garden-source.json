@@ -6,7 +6,7 @@
     "Broadleaf tree 504"
   ],
   "asset": "modern-villa-garden.glb",
-  "palms": 0,
+  "palms": 6,
   "highrise_tiles": 0,
   "court_geometry_modified": false,
   "source_license": "Owner-supplied reference, limited to this project; garden previously attributed SCC CC BY 3.0 AU and Poly Haven CC0",
@@ -23,11 +23,11 @@
   "source_model": "Measured architectural mesh; original four-view design reference material projection and procedural PBR detail",
   "reference": "Owner-provided four-view modern villa: individually mapped photographic glazing and wood/stone details, generated neutral concrete, deck and water textures, orthogonal model built from measured metric building sections. Not a neural reconstruction and not a real installed building.",
   "reference_sha256": "4dd840f0df84bbfb2910292c4e5a2f7bbbfe7e98ea04493836114bf388efb1a1",
-  "triangles": 151128,
+  "triangles": 240176,
   "villa_triangles": 13372,
   "architectural_mesh_groups": 6,
-  "remaining_nodes": 51,
-  "material_count": 33,
+  "remaining_nodes": 117,
+  "material_count": 37,
   "building_levels": {
     "world_ground_m": 3.22,
     "deck_m": 5.398,
@@ -70,5 +70,357 @@
     "soft_terrain_shadow_samples": 9,
     "architecture_and_terrain_geometry_unchanged": true,
     "total_triangles": 151128
+  },
+  "landscape_refinement": {
+    "base_triangles": 151128,
+    "added_triangles": 89048,
+    "palm_types": [
+      "coconut-palm",
+      "date-palm",
+      "fan-palm"
+    ],
+    "palms": 6,
+    "ferns": 11,
+    "flower_clusters": 5,
+    "shrubs": 12,
+    "total_placements": 34,
+    "ground_contact": "raycast against existing terrain; soft baked plant shadows",
+    "palm_geometry": "curved textured bark trunks, patterned individually modeled leaflets, radial fan blades; distinct seeded silhouettes and heights",
+    "palm_height_range_m": [
+      5.4,
+      8.1
+    ],
+    "existing_geometry_unchanged": true,
+    "plants_decorative_only": true,
+    "placements": [
+      {
+        "type": "fern",
+        "x": -11.4,
+        "z": 8.8,
+        "y": -0.012142023899832516,
+        "height": 0.65,
+        "angle": 0.4,
+        "triangles": 784,
+        "spread": 0.86
+      },
+      {
+        "type": "fern",
+        "x": -12.7,
+        "z": 10.6,
+        "y": 0.042004701454153054,
+        "height": 0.6,
+        "angle": 1.4,
+        "triangles": 784,
+        "spread": 1.12
+      },
+      {
+        "type": "fern",
+        "x": -12.4,
+        "z": 16.3,
+        "y": 0.21652591006686542,
+        "height": 0.7,
+        "angle": 1.1,
+        "triangles": 784,
+        "spread": 0.86
+      },
+      {
+        "type": "fern",
+        "x": -15.6,
+        "z": 21.5,
+        "y": 2.115395621563102,
+        "height": 0.75,
+        "angle": 2,
+        "triangles": 784,
+        "spread": 1
+      },
+      {
+        "type": "fern",
+        "x": -11.5,
+        "z": 24,
+        "y": 2.8265268324993094,
+        "height": 0.55,
+        "angle": 0.3,
+        "triangles": 784,
+        "spread": 0.86
+      },
+      {
+        "type": "fern",
+        "x": -11.2,
+        "z": 30.5,
+        "y": 3.183957700673198,
+        "height": 0.8,
+        "angle": 2,
+        "triangles": 784,
+        "spread": 1
+      },
+      {
+        "type": "fern",
+        "x": -12.7,
+        "z": 32,
+        "y": 3.1839577006732007,
+        "height": 0.65,
+        "angle": -0.4,
+        "triangles": 784,
+        "spread": 0.86
+      },
+      {
+        "type": "fern",
+        "x": -12.6,
+        "z": 41.5,
+        "y": 3.183957700673198,
+        "height": 0.6,
+        "angle": 1.2,
+        "triangles": 784,
+        "spread": 1
+      },
+      {
+        "type": "fern",
+        "x": -13.3,
+        "z": 47,
+        "y": 3.139091507262482,
+        "height": 0.65,
+        "angle": 2.6,
+        "triangles": 784,
+        "spread": 0.86
+      },
+      {
+        "type": "fern",
+        "x": 5.8,
+        "z": 49,
+        "y": 3.280136469664187,
+        "height": 0.55,
+        "angle": 0.9,
+        "triangles": 784,
+        "spread": 1.12
+      },
+      {
+        "type": "fern",
+        "x": 5,
+        "z": 54,
+        "y": 4.209805821558623,
+        "height": 0.7,
+        "angle": 0.1,
+        "triangles": 784,
+        "spread": 0.86
+      },
+      {
+        "type": "flowers",
+        "x": -12.2,
+        "z": 12.4,
+        "y": 0.02567538799607641,
+        "height": 0.75,
+        "angle": -0.7,
+        "triangles": 5000,
+        "spread": 1
+      },
+      {
+        "type": "flowers",
+        "x": -14.4,
+        "z": 19.5,
+        "y": 1.3960346076396333,
+        "height": 0.65,
+        "angle": 2.6,
+        "triangles": 5000,
+        "spread": 1.12
+      },
+      {
+        "type": "flowers",
+        "x": -11,
+        "z": 26,
+        "y": 3.177497348071774,
+        "height": 0.7,
+        "angle": 1.2,
+        "triangles": 5000,
+        "spread": 1.12
+      },
+      {
+        "type": "flowers",
+        "x": -11.8,
+        "z": 36,
+        "y": 3.183957700673195,
+        "height": 0.55,
+        "angle": 2,
+        "triangles": 5000,
+        "spread": 1.12
+      },
+      {
+        "type": "flowers",
+        "x": 6.4,
+        "z": 51,
+        "y": 3.4216023638710413,
+        "height": 0.65,
+        "angle": 2,
+        "triangles": 5000,
+        "spread": 1
+      },
+      {
+        "type": "coconut-palm",
+        "x": -13.6,
+        "z": 8.5,
+        "y": 0.0793522768514229,
+        "height": 6.8,
+        "angle": 0.4,
+        "triangles": 5208,
+        "spread": 1
+      },
+      {
+        "type": "fan-palm",
+        "x": -17.5,
+        "z": 19,
+        "y": 1.122915562808313,
+        "height": 5.4,
+        "angle": 1.9,
+        "triangles": 2320,
+        "spread": 1
+      },
+      {
+        "type": "date-palm",
+        "x": -12.8,
+        "z": 29,
+        "y": 3.183957700673204,
+        "height": 8.1,
+        "angle": -0.8,
+        "triangles": 7760,
+        "spread": 1
+      },
+      {
+        "type": "coconut-palm",
+        "x": -20.8,
+        "z": 37,
+        "y": 2.8950389917444483,
+        "height": 6.5,
+        "angle": 2.1,
+        "triangles": 6008,
+        "spread": 1
+      },
+      {
+        "type": "fan-palm",
+        "x": -13.5,
+        "z": 50,
+        "y": 3.836775349662652,
+        "height": 5.6,
+        "angle": -1.3,
+        "triangles": 2512,
+        "spread": 1
+      },
+      {
+        "type": "date-palm",
+        "x": 5.9,
+        "z": 53,
+        "y": 4.107697066258605,
+        "height": 6.3,
+        "angle": 1.2,
+        "triangles": 7136,
+        "spread": 1
+      },
+      {
+        "type": "shrub",
+        "x": -11.9,
+        "z": 5.1,
+        "y": -0.0036674476286447655,
+        "height": 0.95,
+        "angle": 1.3,
+        "triangles": 2040
+      },
+      {
+        "type": "shrub",
+        "x": -12,
+        "z": 7,
+        "y": 0.0060450869120815265,
+        "height": 0.62,
+        "angle": 2.1,
+        "triangles": 2040
+      },
+      {
+        "type": "shrub",
+        "x": -14.2,
+        "z": 9.3,
+        "y": 0.1200603701996498,
+        "height": 1.2,
+        "angle": -0.4,
+        "triangles": 2040
+      },
+      {
+        "type": "shrub",
+        "x": -11.7,
+        "z": 11.3,
+        "y": -0.002859850190059493,
+        "height": 0.8,
+        "angle": 0.2,
+        "triangles": 2040
+      },
+      {
+        "type": "shrub",
+        "x": -13.6,
+        "z": 13.7,
+        "y": 0.09816117333602584,
+        "height": 1.1,
+        "angle": 0.9,
+        "triangles": 2040
+      },
+      {
+        "type": "shrub",
+        "x": -11.3,
+        "z": 16.9,
+        "y": 0.327217949687591,
+        "height": 0.8,
+        "angle": 2,
+        "triangles": 2040
+      },
+      {
+        "type": "shrub",
+        "x": -12.1,
+        "z": 19.5,
+        "y": 1.2931615867923247,
+        "height": 0.9,
+        "angle": 1.4,
+        "triangles": 2040
+      },
+      {
+        "type": "shrub",
+        "x": -13.1,
+        "z": 23.5,
+        "y": 2.518107154848386,
+        "height": 1.1,
+        "angle": 2.7,
+        "triangles": 2040
+      },
+      {
+        "type": "shrub",
+        "x": -12.5,
+        "z": 27.7,
+        "y": 3.183957700673195,
+        "height": 0.8,
+        "angle": -1.2,
+        "triangles": 2040
+      },
+      {
+        "type": "shrub",
+        "x": -14.4,
+        "z": 32.8,
+        "y": 3.2209771848424404,
+        "height": 1.25,
+        "angle": 1.8,
+        "triangles": 2040
+      },
+      {
+        "type": "shrub",
+        "x": -12.2,
+        "z": 42.6,
+        "y": 3.183957700673198,
+        "height": 1.15,
+        "angle": 0.6,
+        "triangles": 2040
+      },
+      {
+        "type": "shrub",
+        "x": 7,
+        "z": 50.9,
+        "y": 3.0944348375178694,
+        "height": 0.9,
+        "angle": 0.8,
+        "triangles": 2040
+      }
+    ]
   }
 }
