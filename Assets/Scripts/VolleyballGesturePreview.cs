@@ -5,7 +5,7 @@ using H=VolleyballHandRig.HandPose;
 [DisallowMultipleComponent]
 public sealed class VolleyballGesturePreview : MonoBehaviour
 {
-    public enum Gesture { Serve=1, Set=2, Bump=3 }
+    public enum Gesture { Serve=1, Set=2, Bump=3, Attack=4 }
     [SerializeField] VolleyballHandRig rig;
     [SerializeField] Transform ball;
     [SerializeField] Transform eyes;
@@ -26,8 +26,8 @@ public sealed class VolleyballGesturePreview : MonoBehaviour
     float elapsed;
     bool active,paused,manualTraining;
     public bool TrainingOwnsInput{get;set;}
-    public static float TrainingHit(Gesture g)=>g==Gesture.Serve?PalmStrike:g==Gesture.Set?SetHit:BumpHit;
-    public static float TrainingRelease(Gesture g)=>g==Gesture.Serve?PalmRelease:g==Gesture.Set?SetRelease:BumpRelease;
+    public static float TrainingHit(Gesture g)=>g==Gesture.Serve?PalmStrike:g==Gesture.Set?SetHit:g==Gesture.Attack?1.65f:BumpHit;
+    public static float TrainingRelease(Gesture g)=>g==Gesture.Serve?PalmRelease:g==Gesture.Set?SetRelease:g==Gesture.Attack?1.73f:BumpRelease;
     public Vector3 TrainingContact=>basePosition+baseRotation*(mode==Gesture.Serve?serveContact:mode==Gesture.Set?setContact:bumpContact);
     public Vector3 TrainingExit=>basePosition+baseRotation*(mode==Gesture.Serve?serveExit:mode==Gesture.Set?setExit:bumpExit);
     public Transform TrainingBall=>ball;
@@ -75,6 +75,7 @@ public sealed class VolleyballGesturePreview : MonoBehaviour
         if(k.digit1Key.wasPressedThisFrame||k.numpad1Key.wasPressedThisFrame)Play(Gesture.Serve);
         if(k.digit2Key.wasPressedThisFrame||k.numpad2Key.wasPressedThisFrame)Play(Gesture.Set);
         if(k.digit3Key.wasPressedThisFrame||k.numpad3Key.wasPressedThisFrame)Play(Gesture.Bump);
+        if(k.digit4Key.wasPressedThisFrame||k.numpad4Key.wasPressedThisFrame)Play(Gesture.Attack);
         if(k.escapeKey.wasPressedThisFrame&&active)StopPreview();
         if(k.spaceKey.wasPressedThisFrame&&active)paused=!paused;
     }
@@ -187,7 +188,7 @@ public sealed class VolleyballGesturePreview : MonoBehaviour
     }
     static float Ease(float a,float b,float t)=>Mathf.SmoothStep(0,1,Mathf.InverseLerp(a,b,t));
     static Vector3 Arc(Vector3 a,Vector3 b,float t,float height)=>Vector3.Lerp(a,b,t)+Vector3.up*(Mathf.Sin(Mathf.PI*t)*height);
-    static float Duration(Gesture g)=>g==Gesture.Serve?3.5f:g==Gesture.Set?2.9f:2.9f;
+    static float Duration(Gesture g)=>g==Gesture.Serve?3.5f:g==Gesture.Set?2.9f:g==Gesture.Attack?2.9f:2.9f;
     void ApplySample(float t)
     {
         H r=RightReady,l=LeftReady;Vector3 at=Vector3.zero;float gaze=0,yaw=0;bool placed=false;
