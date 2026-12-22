@@ -1,1 +1,20 @@
-{"git":{"deploymentEnabled":{"Ball000":false,"COURT000":false}}}
+{
+  "git": {
+    "deploymentEnabled": {
+      "Ball000": false,
+      "COURT000": false,
+      "feature/training-integrated-court": false
+    }
+  },
+  "buildCommand": "npm run build",
+  "rewrites": [
+    {
+      "source": "/training",
+      "destination": "/court.html"
+    },
+    {
+      "source": "/training/:path*",
+      "destination": "/:path*"
+    }
+  ]
+}

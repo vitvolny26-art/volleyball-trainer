@@ -7,6 +7,7 @@ import {attachMovementKeys} from './controls.mjs';
 import {sandTexturePixels,skyTexturePixels,beachPlanes} from './visual-style.mjs';
 import {SAND_FILES,sandUV} from './sand-material.mjs';
 import {SKY_FILE} from './sky-material.mjs';
+import {mountTraining} from './training-controls.mjs';
 let canvas=document.querySelector('canvas');
 const status=document.querySelector('#status');
 let renderer=null,software=null;
@@ -126,6 +127,21 @@ function rebuild(category){
  renderer.shadowMap.needsUpdate=true;
 }
 let state=cameraPreset();
+const ballMeshes=renderer?new T.Group():null;
+let ring=null;
+if(renderer){
+ const ball=new T.Mesh(new T.SphereGeometry(.105,24,16),new T.MeshStandardMaterial({color:'#ffe15b',roughness:.5}));
+ ballMeshes.add(ball);ballMeshes.visible=false;scene.add(ballMeshes);
+ ring=new T.Mesh(new T.RingGeometry(.82,1,48),new T.MeshBasicMaterial({color:'#31d8ff',side:T.DoubleSide,transparent:true,opacity:.8}));
+ ring.rotation.x=-Math.PI/2;ring.visible=false;scene.add(ring);
+}
+function trainingVisual(ball,target){
+ if(renderer){
+  ballMeshes.visible=!!ball;if(ball)ballMeshes.position.set(ball.x,ball.y,-ball.z);
+  ring.visible=!!target;if(target){ring.position.set(target.x,.012,-target.z);ring.scale.setScalar(target.radius);}
+ }else{software.setTrainingVisual(ball,target);drawSoftware();}
+}
+
 function setCamera(next){
  state=cameraState(state,next);
  // The court model uses +Z forward; the renderer uses -Z forward.
@@ -156,4 +172,5 @@ if(software){
  const photo=new Image();photo.onload=()=>{try{software.setSkyImage(photo);canvas.dataset.skyMaterial='photo-cpu';drawSoftware();}catch{canvas.dataset.skyMaterial='gradient-fallback';}};
  photo.onerror=()=>{canvas.dataset.skyMaterial='gradient-fallback';};photo.src=skyAsset;
 }
+mountTraining({camera:()=>({...state}),position:(p,z)=>setCamera({...cameraPreset(p),z}),visual:trainingVisual,netHeight:()=>geometry(document.querySelector('#category').value).net.top});
 if(renderer)renderer.setAnimationLoop(()=>renderer.render(scene,camera));

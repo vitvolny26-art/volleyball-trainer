@@ -55,7 +55,7 @@ function clippedSegment(a,b){
 }
 export function createSoftwareRenderer(canvas,c){
  const ctx=canvas.getContext('2d',{alpha:false});if(!ctx)throw new Error('Canvas 2D unavailable');
- let model=null,photo=null,raster=null,skyPhoto=null,skyRaster=null,skyCacheKey=null;
+ let model=null,photo=null,raster=null,skyPhoto=null,skyRaster=null,skyCacheKey=null,trainingBall=null,trainingTarget=null;
  function drawSkyPhoto(s,w,h,fov){
   const scale=Math.min(1,960/w,720/h),rw=Math.max(1,Math.round(w*scale)),rh=Math.max(1,Math.round(h*scale));
   if(!skyRaster)skyRaster=document.createElement('canvas');
@@ -96,7 +96,7 @@ export function createSoftwareRenderer(canvas,c){
   }
   rc.putImageData(frame,0,0);ctx.drawImage(raster,0,0,w,h);
  }
- return {setSkyImage(img){
+ return {setTrainingVisual(ball,target){trainingBall=ball;trainingTarget=target;},setSkyImage(img){
   const c=document.createElement('canvas');c.width=2048;c.height=1024;
   const r=c.getContext('2d',{willReadFrequently:true});r.drawImage(img,0,0,c.width,c.height);
   skyPhoto={w:c.width,h:c.height,pixels:r.getImageData(0,0,c.width,c.height).data};skyCacheKey=null;
@@ -126,9 +126,15 @@ export function createSoftwareRenderer(canvas,c){
   }
   for(const item of model.shadows){const p=polygon(item);if(p)paint(p);}
   for(const item of model.floor.slice(2)){const p=polygon(item);if(p)paint(p);}
+  if(trainingTarget){
+   const t=trainingTarget,polygonPoints=Array.from({length:48},(_,i)=>{const a=i*Math.PI/24;return[t.x+Math.cos(a)*t.radius,.013,t.z+Math.sin(a)*t.radius]});
+   const clipped=clipNear(polygonPoints.map(view));if(clipped.length>2){ctx.beginPath();clipped.map(pr).forEach(([x,y],i)=>i?ctx.lineTo(x,y):ctx.moveTo(x,y));ctx.closePath();ctx.strokeStyle='#31d8ff';ctx.lineWidth=3;ctx.stroke();}
+  }
   const queue=model.solids.map(polygon).filter(Boolean).map(p=>({...p,kind:'poly'}));
+  if(trainingBall){const v=view([trainingBall.x,trainingBall.y,trainingBall.z]),p=pr(v);if(p)queue.push({kind:'ball',p,depth:v[2]});}
+
   for(const e of model.wires){const seg=clippedSegment(view(e.a),view(e.b));if(!seg)continue;const [a,b]=seg.map(pr);queue.push({kind:'wire',a,b,color:e.color,width:Math.max(.35,Math.min(5,e.size*(a[2]+b[2])/2)),depth:(seg[0][2]+seg[1][2])/2});}
   queue.sort((a,b)=>b.depth-a.depth);
-  for(const p of queue){if(p.kind==='poly')paint(p);else{ctx.beginPath();ctx.moveTo(p.a[0],p.a[1]);ctx.lineTo(p.b[0],p.b[1]);ctx.strokeStyle=p.color;ctx.lineWidth=p.width;ctx.stroke();}}
+  for(const p of queue){if(p.kind==='poly')paint(p);else if(p.kind==='ball'){ctx.beginPath();ctx.arc(p.p[0],p.p[1],Math.max(1,.105*p.p[2]),0,2*Math.PI);ctx.fillStyle='#ffe15b';ctx.fill();ctx.strokeStyle='#155785';ctx.lineWidth=1;ctx.stroke();}else{ctx.beginPath();ctx.moveTo(p.a[0],p.a[1]);ctx.lineTo(p.b[0],p.b[1]);ctx.strokeStyle=p.color;ctx.lineWidth=p.width;ctx.stroke();}}
  }};
 }

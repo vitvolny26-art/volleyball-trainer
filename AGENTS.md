@@ -1,13 +1,9 @@
-# Volleyball Trainer
-- Work only in vitvolny26-art/volleyball-trainer. Do not use GO IRL infrastructure, credentials or deployment workflows.
-- Verify the remote and current branch. Start from origin/main on a dedicated feature, fix or docs branch. Keep changes scoped and avoid duplicate work.
-- Run npm ci, npm test and git diff --check. Run a port 3000 HTTP smoke check without a camera. Unit tests exercise the ball physics module; don't claim that they verify cameras, pose tracking or projector hardware.
-- Push the task branch and open a PR to main. Report the PR link, exact head SHA, CI and remaining gaps. No direct push to main, no force-push, no merge without owner approval and passing CI for that head, no deploy without separate approval.
-- Never commit secrets, recordings or local runtime files. If a GitHub write returns 403, report the actual operation; use an authorized Codex environment or the repository Codespace, not credentials in chat.
-- Use the published GitHub branch as the handoff between chats. Never treat a temporary checkout as the source of truth. If direct Git push is unavailable, use the authorized GitHub connector for the scoped change and verify the remote SHA; never disable TLS certificate verification.
+# Volleyball Trainer — independent project
 
-## Ball000 — physics development
-For owner-approved Ball000 work, the dedicated Ball000 branch from training is the source and working base instead of main. Keep this work in Ball000; do not merge into trainer main or deploy a trainer preview. For an approved public release, transfer only the verified training files through a separate GO IRL pull request; this repository stays independent. The public route is https://go-irl.fun/training, served by the existing GO IRL project, not the trainer Vercel project. Preserve the three WebP backgrounds, ten-attempt series and existing target geometry. Record source SHA, CI, public SHA and deployment evidence separately.
-
-## COURT000 — 3D court
-Dedicated COURT000 uses the verified Ball000 baseline; only the 3D court mode and an entry link to it are in scope. Do not merge into trainer main or deploy a trainer preview. The public route stays go-irl.fun/training on GO IRL main. Use pinned Three.js, build only the independent 3D mode and keep generated bundles untracked.
+- Work in vitvolny26-art/volleyball-trainer only. The shared integration/release branch is `training`; separate COURT000, BALL000, SERVE001, BUMP000 branches feed it through reviewed PRs. Never copy the trainer application into GO IRL.
+- User-facing URLs https://go-irl.fun/training and /training/court.html must be stable path rewrites to the independent Volleyball Trainer Vercel origin, not a second codebase. Configure that binding once (verify implementation and runtime rather than assuming it is already active); subsequent training releases update only the trainer project. Do not alter DNS or other GO IRL routes.
+- Release destination: trainer Vercel project `volleyball-trainer` (team `khasfn-9189`), production branch `training`, stable public origin `https://volleyball-trainer-eta.vercel.app`. Before switching the GO IRL path, verify exact trainer production SHA, page, bundle and assets at the origin. No new projects, no extra preview, no bypass of deployment protection.
+- Begin each task from fresh current refs and Roadmap. Preserve parallel changes and existing 3D scene. No direct push to main or training, force push or merge before exact-head CI and owner authorization. Keep scoped PRs; branch rules must allow CI for training.
+- Run npm ci, npm test, npm run build and HTTP smoke check /training/, /training/court.html, /training/court/scene.bundle.js and assets. Report exact head, PR, CI, merge SHA, actual trainer Vercel deployment and public URL verification separately. Do not claim physical cameras, pose tracking or projector verified without evidence.
+- Do not commit secrets, recordings, node_modules or generated bundles. Do not weaken TLS, preview protection or authorization.
+- COURT is the shared metric 3D scene (16×8 m, net 2.43/2.24); render BALL/SERVE/BUMP in its world coordinates and camera, not a separate pasted screenshot/emoji overlay. No automatic scoring without actual virtual contact/landing. Preserve photo sand, sky and HUD, and leave upper viewport free.
