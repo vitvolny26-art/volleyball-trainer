@@ -12,7 +12,11 @@ namespace VolleyballTrainer.Technique
         ContactTooEarly,
         InsufficientSquat,
         ContactOutsideForearms,
-        ExcessiveArmSwing
+        ExcessiveArmSwing,
+        SetHandsTooLow,
+        SetHandsTooSeparated,
+        SetHandsAsymmetric,
+        SetContactOnPalms
     }
 
     public readonly struct TechniqueFeedback
