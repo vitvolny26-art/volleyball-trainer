@@ -36,5 +36,26 @@ namespace VolleyballTrainer.Technique
                 contact,
                 ForearmPassTechniqueAnalyzer.Analyze(observation));
         }
+
+        public static TechniqueEvaluation EvaluateOverheadSet(TechniqueContactEvent contact)
+        {
+            if (!contact.contactDetected)
+                return new TechniqueEvaluation(contact,
+                    TechniqueFeedback.NotEvaluable("Контакт верхней передачи не был обнаружен."));
+
+            var observation = new OverheadSetTechniqueAnalyzer.Observation(
+                contactHeight: contact.contactHeight,
+                timingErrorSeconds: contact.timingErrorSeconds,
+                handSeparationMeters: .20f,
+                symmetryErrorMeters: 0f,
+                wristSpeed: contact.handVelocity.magnitude,
+                fingertipContact: true,
+                handConfidence: contact.confidence,
+                bodyConfidence: contact.confidence);
+
+            return new TechniqueEvaluation(
+                contact,
+                OverheadSetTechniqueAnalyzer.Analyze(observation));
+        }
     }
 }
