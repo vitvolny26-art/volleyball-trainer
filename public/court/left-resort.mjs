@@ -1,14 +1,22 @@
 // Fixed 2.5D scenic cutouts on the LEFT of the regulation free zone.
 // Real court coordinates and game physics are untouched.
-export const LEFT_FILES=Object.freeze({palm:'resort-palm.webp',villa:'resort-villa.webp'});
+export const LEFT_FILES=Object.freeze({palm:'resort-palm.webp',villa:'resort-villa.webp',palmCoconut:'resort-coconut-v2.webp',palmDate:'resort-date-v2.webp',palmFan:'resort-fan-v2.webp',garden:'resort-garden-v2.webp'});
 const prop=(type,x,z,w,h,angle,mirror=false)=>Object.freeze({type,x,z,w,h,angle,mirror});
 export const LEFT_PROPS=Object.freeze([
  prop('villa',-18.2,12.7,15.2,8.0,.48),
- prop('palm',-13.4,22,6.6,9.3,.38,true),
- prop('palm',-10.9,17.1,5.6,8.8,.38),
- prop('palm',-15.0,13.8,6.8,10.4,.62,true),
- prop('palm',-10.7,7.0,5.9,9.5,.57),
- prop('palm',-10.8,2.0,5.5,8.7,.74,true)
+ prop('palmCoconut',-13.9,23.5,5.3,10.0,.38),
+ prop('palm',-13.4,16.8,5.7,8.7,.55,true),
+ prop('palmDate',-12.9,12.8,5.7,6.8,.25),
+ prop('palmCoconut',-11.8,6.4,4.3,8.2,.60,true),
+ prop('palmFan',-12.2,2.8,4.0,5.25,.65),
+ prop('palmDate',-18.5,21.2,6.5,7.75,.48,true),
+ // Layered living borders are all fixed outside the five-metre free zone.
+ prop('garden',-11.9,2.9,3.6,2.42,.42),
+ prop('garden',-12.6,7.6,4.1,2.76,.55,true),
+ prop('garden',-11.7,12.7,4.0,2.69,.70),
+ prop('garden',-12.4,17.7,4.5,3.03,.38,true),
+ prop('garden',-16.2,10.3,5.0,3.37,.52,true),
+ prop('garden',-12.8,23.4,4.2,2.83,.54)
 ]);
 export const SHADOW=Object.freeze({x:.5,z:-.60,y:.006});
 const tangent=p=>[Math.cos(p.angle),Math.sin(p.angle)];

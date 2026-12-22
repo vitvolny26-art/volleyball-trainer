@@ -8,7 +8,8 @@
       "feature/court-real-net": false,
       "feature/court-resort-horizon": false,
       "feature/court-palm-villa": false,
-      "feature/court-sand-relief": false
+      "feature/court-sand-relief": false,
+      "feature/court-resort-variation": false
     }
   },
   "buildCommand": "npm run build",

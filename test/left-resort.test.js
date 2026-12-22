@@ -4,11 +4,11 @@ import {readFileSync} from 'node:fs';
 import {URL} from 'node:url';
 import {LEFT_FILES,LEFT_PROPS,SHADOW,propCorners,propUV,shadowUV,blendPixel} from '../public/court/left-resort.mjs';
 
-test('five palm trees and villa are grounded and left of the play area',()=>{
- assert.equal(LEFT_PROPS.filter(p=>p.type==='palm').length,5);
+test('four distinct palm types, dense garden and villa grounded outside the play area',()=>{
+ const palms=LEFT_PROPS.filter(p=>p.type.startsWith('palm'));assert.equal(palms.length,6);assert.equal(new Set(palms.map(p=>p.type)).size,4);assert.equal(LEFT_PROPS.filter(p=>p.type==='garden').length,6);
  assert.equal(LEFT_PROPS.filter(p=>p.type==='villa').length,1);
  for(const p of LEFT_PROPS){
-  assert.ok(p.x<=-10);assert.ok(p.w>0&&p.h>0);
+  assert.ok(p.x<=-10);assert.ok(propCorners(p).every(v=>v[0]<-9));assert.ok(p.w>0&&p.h>0);
   assert.ok(propCorners(p).slice(0,2).every(v=>Math.abs(v[1]+.025)<1e-10));
   assert.ok(propCorners(p,true).every(v=>v[1]===SHADOW.y));
  }
@@ -18,7 +18,7 @@ test('transparent palm and villa textures have exact dimensions and reasonable w
  for(const [kind,file] of Object.entries(LEFT_FILES)){
   const b=readFileSync(new URL('../public/court/textures/'+file,import.meta.url));
   assert.equal(b.toString('ascii',0,4),'RIFF');assert.equal(b.toString('ascii',8,12),'WEBP');assert.equal(b.toString('ascii',12,16),'VP8X');
-  assert.ok(b[20]&0x10);assert.deepEqual([b.readUIntLE(24,3)+1,b.readUIntLE(27,3)+1],kind==='palm'?[1024,1536]:[1774,887]);
+  assert.ok(b[20]&0x10);assert.deepEqual([b.readUIntLE(24,3)+1,b.readUIntLE(27,3)+1],({palm:[1024,1536],villa:[1774,887],palmCoconut:[373,705],palmDate:[483,576],palmFan:[505,663],garden:[740,498]})[kind]);
   assert.ok(b.length<700000&&b.length>15000);
  }
 });

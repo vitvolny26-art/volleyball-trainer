@@ -1,8 +1,8 @@
 // Fixed distant scenery behind the opponent baseline; not a screen overlay.
 // Positive canonical Z is towards the far baseline, and +X is the sea.
 export const RESORT=Object.freeze({
- file:'resort-mountains.webp',
- left:-112,right:35,depth:95,bottom:-.5,top:48.5
+ file:'resort-cliffs-v2.webp',
+ left:-75,right:45,depth:57,bottom:-.5,top:39.5
 });
 export function resortUV(s,screenX,screenY,w,h,fov){
  const focal=h/(2*Math.tan(fov*Math.PI/360));

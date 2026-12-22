@@ -15,13 +15,13 @@ test('distant photo asset is transparent WebP at original wide 3:1 ratio',()=>{
 });
 test('horizon behind far baseline is fixed in world coordinates, not screenshot-locked',()=>{
  const s={...cameraPreset(),pitch:0},p=resortUV(s,400,300,800,600,66);
- assert.ok(p&&p[0]>.7&&p[0]<.8);
+ assert.ok(p&&p[0]>.6&&p[0]<.7);
  const q=resortUV(moveCamera(s,1,0),400,300,800,600,66);
  assert.ok(q[0]>p[0]);assert.ok(Math.abs((q[0]-p[0])-1/(RESORT.right-RESORT.left))<1e-10);
  assert.ok(Math.abs(q[1]-p[1])<1e-8);
  assert.equal(resortUV({...s,yaw:Math.PI},400,300,800,600,66),null);
  assert.equal(resortUV({...s,yaw:Math.PI/2},400,300,800,600,66),null);
- assert.ok(RESORT.depth>13&&RESORT.bottom<0);
+ assert.ok(RESORT.depth>13&&RESORT.depth<75&&RESORT.bottom<0);
 });
 test('scanline projection uses same world ray as independent pixel calculation',()=>{
  const s={...cameraPreset(),pitch:.1,yaw:-.15},w=800,h=600,y=240.5,row=resortRayRow(s,y,w,h,66);
