@@ -3,6 +3,7 @@ import {sandGrains} from './visual-style.mjs';
 import {SEA,seaSample,shadeSea,seaMayBeVisible} from './sea-material.mjs';
 import {sandRayRow,sandPixelIndex} from './sand-material.mjs';
 import {skyUV} from './sky-material.mjs';
+import {netDetails,NET_MATERIALS} from './net-detail.mjs';
 /** Software perspective renderer for browsers without GPU WebGL support.
  * Uses the same world coordinates in metres, not a pre-rendered picture.
  */
@@ -28,22 +29,48 @@ export function projectView(p,width,height,fov){
  return [width/2+p[0]*f/p[2],height/2-p[1]*f/p[2],f/p[2]];
 }
 const quad=(x,z,w,l,y=0)=>[[x-w/2,y,z-l/2],[x+w/2,y,z-l/2],[x+w/2,y,z+l/2],[x-w/2,y,z+l/2]];
-function box(x,y,z,w,h,l,color){
+const norm=v=>{const l=Math.hypot(...v);return v.map(n=>n/l);};
+const cross=(a,b)=>[a[1]*b[2]-a[2]*b[1],a[2]*b[0]-a[0]*b[2],a[0]*b[1]-a[1]*b[0]];
+const dot=(a,b)=>a.reduce((n,x,i)=>n+x*b[i],0);
+const light=norm([-.45,.83,.30]),viewLight=norm([-.36,.6,-.56]);
+function shade(material,normal){
+ const {color,metalness=0}=NET_MATERIALS[material];
+ const l=Math.max(0,dot(normal,light));
+ const shine=metalness*.24*Math.pow(Math.max(0,dot(normal,viewLight)),7);
+ const k=.65+.35*l;
+ const rgb=[1,3,5].map(i=>Math.round(Math.min(255,parseInt(color.slice(i,i+2),16)*k+shine*255)));
+ return 'rgb('+rgb.join(',')+')';
+}
+function box(x,y,z,w,h,l,material){
  const v=[[x-w/2,y-h/2,z-l/2],[x+w/2,y-h/2,z-l/2],[x+w/2,y+h/2,z-l/2],[x-w/2,y+h/2,z-l/2],[x-w/2,y-h/2,z+l/2],[x+w/2,y-h/2,z+l/2],[x+w/2,y+h/2,z+l/2],[x-w/2,y+h/2,z+l/2]];
- return [[0,1,2,3],[4,7,6,5],[0,4,5,1],[3,2,6,7],[0,3,7,4],[1,5,6,2]].map(f=>({vertices:f.map(i=>v[i]),color}));
+ const fs=[[0,1,2,3],[4,7,6,5],[0,4,5,1],[3,2,6,7],[0,3,7,4],[1,5,6,2]];
+ const ns=[[0,0,-1],[0,0,1],[0,-1,0],[0,1,0],[-1,0,0],[1,0,0]];
+ return fs.map((f,i)=>({vertices:f.map(i=>v[i]),color:shade(material,ns[i])}));
+}
+function cylinderFaces(r){
+ const normal=norm(r.b.map((n,i)=>n-r.a[i]));
+ const u=norm(cross(normal,Math.abs(normal[1])>.9?[0,0,1]:[0,1,0])),v=cross(normal,u);
+ const sides=r.r>.10?20:12,ring=p=>Array.from({length:sides},(_,i)=>{
+  const t=2*Math.PI*i/sides;return p.map((x,j)=>x+r.r*(u[j]*Math.cos(t)+v[j]*Math.sin(t)));
+ });
+ const top=ring(r.b),bottom=ring(r.a),faces=[];
+ for(let i=0;i<sides;i++){
+  const next=(i+1)%sides,t=2*Math.PI*(i+.5)/sides,n=u.map((x,j)=>x*Math.cos(t)+v[j]*Math.sin(t));
+  faces.push({vertices:[bottom[i],bottom[next],top[next],top[i]],color:shade(r.material,n)});
+ }
+ faces.push({vertices:top,color:shade(r.material,normal)},{vertices:bottom,color:shade(r.material,normal.map(n=>-n))});
+ return faces;
 }
 export function courtPrimitives(d,c){
  const floor=[{vertices:quad(-51.5,0,137,240,-.009),color:'#c9b797'},{vertices:quad(0,0,d.ground.width,d.ground.length,0),color:'#dcc5a0'},...d.lines.map(a=>({vertices:quad(a.x,a.z,a.width,a.length,.002),color:'#175580'}))];
- const solids=[],wires=[],n=d.net;
- for(const p of d.posts){
-  solids.push(...box(p.x,p.height/2,0,.09,p.height,.09,'#46546a'),...box(p.x,.875,0,.22,1.75,.22,'#1b577b'));
-  for(const y of [n.top,n.bottom])wires.push({a:[Math.sign(p.x)*c.netLength/2,y,0],b:[p.x,y,0],color:'#edf0ed',size:.012});
+ const solids=[],wires=[],model=netDetails(d,c);
+ for(const r of model.rods){
+  if(r.r>=.016)solids.push(...cylinderFaces(r));
+  else wires.push({a:r.a,b:r.b,color:NET_MATERIALS[r.material].color,size:r.r*2,kind:r.kind});
  }
- for(const y of [n.top-c.tape/2,n.bottom+c.tape/2])solids.push(...box(0,y,0,c.netLength,c.tape,.012,'#1b4179'));
- for(const x of [-4+c.line/2,4-c.line/2])solids.push(...box(x,n.bottom+.5,0,c.line,c.netDepth,.015,'#f3efe3'));
- for(let i=0;i<=Math.round(c.netLength/c.mesh);i++){const x=n.minX+i*c.mesh;wires.push({a:[x,n.bottom,0],b:[x,n.top,0],color:'#62636a',size:.004});}
- for(let i=0;i<=Math.round(c.netDepth/c.mesh);i++){const y=n.bottom+i*c.mesh;wires.push({a:[n.minX,y,0],b:[n.maxX,y,0],color:'#62636a',size:.004});}
- for(const a of d.antennas){wires.push({a:[a.x,a.bottom,0],b:[a.x,n.top,0],color:'#f5f0e2',size:c.antennaDiameter});for(let i=0;i<8;i++)wires.push({a:[a.x,n.top+i*.1,0],b:[a.x,n.top+(i+1)*.1,0],color:i%2?'#f5f0e2':'#df332f',size:c.antennaDiameter});}
+ for(const b of model.boxes)solids.push(...box(b.x,b.y,b.z,b.w,b.h,b.l,b.material));
+ // Join knots drawn as tiny strokes where screen resolution allows it.
+ for(const k of model.knots)wires.push({a:[k.x-k.r,k.y,0],b:[k.x+k.r,k.y,0],color:NET_MATERIALS.knot.color,size:k.r*2,kind:'knot'});
  const shadows=d.posts.map(p=>({vertices:[[p.x-.12,.001,0],[p.x+.12,.001,0],[p.x+.12+.48*p.height,.001,-.55*p.height],[p.x-.12+.48*p.height,.001,-.55*p.height]],color:'rgba(81,74,55,.16)'}));
  const sea=[]; // water is ray-projected separately, not flat coloured stripes
  return {floor,sea,solids,wires,shadows,grains:sandGrains()};
@@ -169,7 +196,7 @@ export function createSoftwareRenderer(canvas,c){
   const queue=model.solids.map(polygon).filter(Boolean).map(p=>({...p,kind:'poly'}));
   if(trainingBall){const v=view([trainingBall.x,trainingBall.y,trainingBall.z]),p=pr(v);if(p)queue.push({kind:'ball',p,depth:v[2]});}
 
-  for(const e of model.wires){const seg=clippedSegment(view(e.a),view(e.b));if(!seg)continue;const [a,b]=seg.map(pr);queue.push({kind:'wire',a,b,color:e.color,width:Math.max(.35,Math.min(5,e.size*(a[2]+b[2])/2)),depth:(seg[0][2]+seg[1][2])/2});}
+  for(const e of model.wires){const seg=clippedSegment(view(e.a),view(e.b));if(!seg)continue;const [a,b]=seg.map(pr);if((e.kind==='knot'||e.kind==='stitch')&&e.size*(a[2]+b[2])/2<.65)continue;queue.push({kind:'wire',a,b,color:e.color,width:Math.max(e.kind==='stitch'?.12:.30,Math.min(8,e.size*(a[2]+b[2])/2)),depth:(seg[0][2]+seg[1][2])/2});}
   queue.sort((a,b)=>b.depth-a.depth);
   for(const p of queue){if(p.kind==='poly')paint(p);else if(p.kind==='ball'){ctx.beginPath();ctx.arc(p.p[0],p.p[1],Math.max(1,.105*p.p[2]),0,2*Math.PI);ctx.fillStyle='#ffe15b';ctx.fill();ctx.strokeStyle='#155785';ctx.lineWidth=1;ctx.stroke();}else{ctx.beginPath();ctx.moveTo(p.a[0],p.a[1]);ctx.lineTo(p.b[0],p.b[1]);ctx.strokeStyle=p.color;ctx.lineWidth=p.width;ctx.stroke();}}
  }};

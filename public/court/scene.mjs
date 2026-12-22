@@ -9,6 +9,7 @@ import {SAND_FILES,sandUV} from './sand-material.mjs';
 import {SKY_FILE} from './sky-material.mjs';
 import {SEA,SEA_VERTEX,SEA_FRAGMENT,seaMayBeVisible} from './sea-material.mjs';
 import {mountTraining} from './training-controls.mjs';
+import {netDetails,NET_MATERIALS,fabricPixels} from './net-detail.mjs';
 let canvas=document.querySelector('canvas');
 const status=document.querySelector('#status');
 let renderer=null,software=null;
@@ -56,7 +57,40 @@ scene.add(new T.HemisphereLight('#e5f4ff','#ad977a',1.7));
 const sun=new T.DirectionalLight('#fff5de',2.25);sun.position.set(-10,20,-12);sun.castShadow=true;sun.shadow.mapSize.set(2048,2048);sun.shadow.bias=-.00015;sun.shadow.normalBias=.018;Object.assign(sun.shadow.camera,{left:-16,right:16,top:18,bottom:-18,near:1,far:55});scene.add(sun);
 const camera=new T.PerspectiveCamera(66,1,.05,350);
 const mat=(color,roughness=.85)=>new T.MeshStandardMaterial({color,roughness});
-const lineMat=mat('#145582'), postMat=mat('#33445a',.52), paddingMat=mat('#175879',.68), tapeMat=mat('#123b70'), meshMat=mat('#343e48'), ropeMat=mat('#e7e7e4'), redMat=mat('#f04a3d'), whiteMat=mat('#f6f3e8');
+const lineMat=mat('#145582');
+const netMaterials={};
+if(renderer){
+ const fabric=new T.DataTexture(fabricPixels(),64,64,T.RGBAFormat);
+ fabric.wrapS=fabric.wrapT=T.RepeatWrapping;fabric.repeat.set(48,12);fabric.magFilter=T.LinearFilter;fabric.minFilter=T.LinearMipmapLinearFilter;fabric.generateMipmaps=true;fabric.needsUpdate=true;
+ for(const [key,def] of Object.entries(NET_MATERIALS)){
+  const {fabric:useFabric,...properties}=def;
+  netMaterials[key]=new T.MeshStandardMaterial({...properties,...(useFabric?{bumpMap:fabric,bumpScale:.0008}:{} )});
+ }
+}
+function renderNetDetails(g,model){
+ // Instancing keeps the hundreds of separate rope joins, stitches and fasteners
+ // cheap. All coordinates converted from canonical +Z to renderer -Z.
+ const v=(p)=>new T.Vector3(p[0],p[1],-p[2]),up=new T.Vector3(0,1,0),matrix=new T.Matrix4(),q=new T.Quaternion(),mid=new T.Vector3(),axis=new T.Vector3(),scale=new T.Vector3();
+ const rods=new Map(),boxes=new Map(),knots=new Map();
+ const collect=(map,key,item)=>{if(!map.has(key))map.set(key,[]);map.get(key).push(item);};
+ for(const r of model.rods)collect(rods,r.material,r);
+ for(const b of model.boxes)collect(boxes,b.material,b);
+ for(const k of model.knots)collect(knots,k.material,k);
+ for(const [kind,list] of rods){
+  const detail=['cord','stitch'].includes(kind)?8:24,m=new T.InstancedMesh(new T.CylinderGeometry(1,1,1,detail),netMaterials[kind],list.length);
+  list.forEach((r,i)=>{const a=v(r.a),b=v(r.b);axis.subVectors(b,a);const h=axis.length();q.setFromUnitVectors(up,axis.normalize());mid.copy(a).add(b).multiplyScalar(.5);matrix.compose(mid,q,scale.set(r.r,h,r.r));m.setMatrixAt(i,matrix);});
+  m.castShadow=!['cord','stitch'].includes(kind);m.receiveShadow=true;g.add(m);
+ }
+ for(const [kind,list] of boxes){
+  const m=new T.InstancedMesh(new T.BoxGeometry(1,1,1),netMaterials[kind],list.length);
+  list.forEach((b,i)=>{matrix.compose(v([b.x,b.y,b.z]),q.identity(),scale.set(b.w,b.h,b.l));m.setMatrixAt(i,matrix);});m.castShadow=true;m.receiveShadow=true;g.add(m);
+ }
+ for(const [kind,list] of knots){
+  const m=new T.InstancedMesh(new T.SphereGeometry(1,8,6),netMaterials[kind],list.length);
+  list.forEach((k,i)=>{matrix.compose(v([k.x,k.y,k.z]),q.identity(),scale.setScalar(k.r));m.setMatrixAt(i,matrix);});m.receiveShadow=true;g.add(m);
+ }
+}
+
 function sandMat(w,l,color){
  const tex=new T.DataTexture(sandTexturePixels(),256,256,T.RGBAFormat);
  tex.colorSpace=T.SRGBColorSpace;tex.wrapS=tex.wrapT=T.RepeatWrapping;
@@ -89,12 +123,11 @@ function loadSoftwareSand(){
 function ground(g,w,l,y,m,x=0,z=0){const o=new T.Mesh(new T.PlaneGeometry(w,l),m);o.rotation.x=-Math.PI/2;o.position.set(x,y,-z);o.receiveShadow=true;g.add(o);return o;}
 let courtGroup;
 function box(g,w,h,l,x,y,z,m,shadow=true){const o=new T.Mesh(new T.BoxGeometry(w,h,l),m);o.position.set(x,y,z);o.castShadow=shadow;o.receiveShadow=true;g.add(o);return o;}
-function cylinder(g,r,h,x,y,z,m,axis='y'){const o=new T.Mesh(new T.CylinderGeometry(r,r,h,12),m);if(axis==='x')o.rotation.z=Math.PI/2;o.position.set(x,y,z);o.castShadow=true;o.receiveShadow=true;g.add(o);return o;}
 function rebuild(category){
  if(courtGroup){scene.remove(courtGroup);courtGroup.traverse(o=>o.geometry?.dispose());}
  courtGroup=new T.Group();scene.add(courtGroup);
  const d=geometry(category), c=COURT,n=d.net;
- if(software){software.setGeometry(d);document.querySelector('#netValue').textContent=n.top.toFixed(2)+' м';drawSoftware();return;}
+ if(software){software.setGeometry(d);canvas.dataset.netMaterial='detailed-cpu';document.querySelector('#netValue').textContent=n.top.toFixed(2)+' м';drawSoftware();return;}
  // The surrounding terrain is visual only, the metric free zone is unchanged.
  if(!groundMaterials){
   groundMaterials=[sandMat(137,240,'#e7e2d7'),sandMat(d.ground.width,d.ground.length,'#ffffff')];
@@ -107,25 +140,8 @@ function rebuild(category){
  }
  ground(courtGroup,d.ground.width,d.ground.length,0,groundMaterials[1]);
  for(const a of d.lines)box(courtGroup,a.width,.004,a.length,a.x,.002,a.z,lineMat,false);
- for(const p of d.posts){
-  cylinder(courtGroup,.045,p.height,p.x,p.height/2,0,postMat);
-  cylinder(courtGroup,.12,1.75,p.x,.875,0,paddingMat);
-  for(const y of [n.top,n.bottom])cylinder(courtGroup,.006,Math.abs(p.x)-c.netLength/2,(p.x+Math.sign(p.x)*c.netLength/2)/2,y,0,ropeMat,'x');
- }
- // Transparent mesh made from actual 10-cm members, not a flat opaque texture.
- const grid=new T.Group();courtGroup.add(grid);
- const vs=new T.InstancedMesh(new T.BoxGeometry(.004,c.netDepth,.004),meshMat,Math.round(c.netLength/c.mesh)+1);
- const hs=new T.InstancedMesh(new T.BoxGeometry(c.netLength,.004,.004),meshMat,Math.round(c.netDepth/c.mesh)+1);
- const m=new T.Matrix4();
- for(let i=0;i<vs.count;i++)vs.setMatrixAt(i,m.makeTranslation(n.minX+i*c.mesh,n.bottom+c.netDepth/2,0));
- for(let i=0;i<hs.count;i++)hs.setMatrixAt(i,m.makeTranslation(0,n.bottom+i*c.mesh,0));
- vs.receiveShadow=hs.receiveShadow=true;grid.add(vs,hs);
- for(const y of [n.top-c.tape/2,n.bottom+c.tape/2])box(courtGroup,c.netLength,c.tape,.012,0,y,0,tapeMat);
- for(const x of [-4+c.line/2,4-c.line/2])box(courtGroup,c.line,c.netDepth,.014,x,n.bottom+.5,0,whiteMat);
- for(const a of d.antennas){
-  cylinder(courtGroup,c.antennaDiameter/2,a.top-a.bottom,a.x,(a.top+a.bottom)/2,.012,whiteMat);
-  for(let i=0;i<8;i++)cylinder(courtGroup,c.antennaDiameter/2+.0004,.1,a.x,n.top+.05+i*.1,.012,i%2===0?redMat:whiteMat);
- }
+ renderNetDetails(courtGroup,netDetails(d,c));
+ canvas.dataset.netMaterial='detailed-webgl';
  document.querySelector('#netValue').textContent=n.top.toFixed(2)+' м';
  renderer.shadowMap.needsUpdate=true;
 }
