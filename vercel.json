@@ -11,18 +11,162 @@
       "feature/court-sand-relief": false,
       "feature/court-resort-variation": false,
       "feature/court-volume-resort": false,
-      "feature/court-photogrammetry": false
+      "feature/court-photogrammetry": false,
+      "feature/unity-webgl-release-fd9639f": false
     }
   },
   "buildCommand": "npm run build",
   "rewrites": [
     {
       "source": "/training",
-      "destination": "/court.html"
+      "destination": "/unity-webgl/index.html"
+    },
+    {
+      "source": "/training/court.html",
+      "destination": "/unity-webgl/index.html"
+    },
+    {
+      "source": "/training/Build/:path*",
+      "destination": "/unity-webgl/Build/:path*"
+    },
+    {
+      "source": "/training/TemplateData/:path*",
+      "destination": "/unity-webgl/TemplateData/:path*"
     },
     {
       "source": "/training/:path*",
       "destination": "/:path*"
+    }
+  ],
+  "headers": [
+    {
+      "source": "/training/Build/Volleyball-Trainer-WebGL-fd9639f.wasm.br",
+      "headers": [
+        {
+          "key": "Content-Type",
+          "value": "application/wasm"
+        },
+        {
+          "key": "Content-Encoding",
+          "value": "br"
+        },
+        {
+          "key": "Cache-Control",
+          "value": "public, max-age=31536000, immutable"
+        }
+      ]
+    },
+    {
+      "source": "/training/Build/Volleyball-Trainer-WebGL-fd9639f.framework.js.br",
+      "headers": [
+        {
+          "key": "Content-Type",
+          "value": "application/javascript"
+        },
+        {
+          "key": "Content-Encoding",
+          "value": "br"
+        },
+        {
+          "key": "Cache-Control",
+          "value": "public, max-age=31536000, immutable"
+        }
+      ]
+    },
+    {
+      "source": "/training/Build/Volleyball-Trainer-WebGL-fd9639f.data.br",
+      "headers": [
+        {
+          "key": "Content-Type",
+          "value": "application/octet-stream"
+        },
+        {
+          "key": "Content-Encoding",
+          "value": "br"
+        },
+        {
+          "key": "Cache-Control",
+          "value": "public, max-age=31536000, immutable"
+        }
+      ]
+    },
+    {
+      "source": "/unity-webgl/Build/Volleyball-Trainer-WebGL-fd9639f.wasm.br",
+      "headers": [
+        {
+          "key": "Content-Type",
+          "value": "application/wasm"
+        },
+        {
+          "key": "Content-Encoding",
+          "value": "br"
+        },
+        {
+          "key": "Cache-Control",
+          "value": "public, max-age=31536000, immutable"
+        }
+      ]
+    },
+    {
+      "source": "/unity-webgl/Build/Volleyball-Trainer-WebGL-fd9639f.framework.js.br",
+      "headers": [
+        {
+          "key": "Content-Type",
+          "value": "application/javascript"
+        },
+        {
+          "key": "Content-Encoding",
+          "value": "br"
+        },
+        {
+          "key": "Cache-Control",
+          "value": "public, max-age=31536000, immutable"
+        }
+      ]
+    },
+    {
+      "source": "/unity-webgl/Build/Volleyball-Trainer-WebGL-fd9639f.data.br",
+      "headers": [
+        {
+          "key": "Content-Type",
+          "value": "application/octet-stream"
+        },
+        {
+          "key": "Content-Encoding",
+          "value": "br"
+        },
+        {
+          "key": "Cache-Control",
+          "value": "public, max-age=31536000, immutable"
+        }
+      ]
+    },
+    {
+      "source": "/training",
+      "headers": [
+        {
+          "key": "Cache-Control",
+          "value": "public, max-age=0, must-revalidate"
+        }
+      ]
+    },
+    {
+      "source": "/training/court.html",
+      "headers": [
+        {
+          "key": "Cache-Control",
+          "value": "public, max-age=0, must-revalidate"
+        }
+      ]
+    },
+    {
+      "source": "/unity-webgl/index.html",
+      "headers": [
+        {
+          "key": "Cache-Control",
+          "value": "public, max-age=0, must-revalidate"
+        }
+      ]
     }
   ]
 }
