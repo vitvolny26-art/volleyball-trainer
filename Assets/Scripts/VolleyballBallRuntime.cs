@@ -9,6 +9,8 @@ public sealed class VolleyballBallRuntime : MonoBehaviour
     [SerializeField] int substeps = 2;
     [SerializeField] uint floatSeed = 1;
     [SerializeField] bool simulate = true;
+    [SerializeField] bool stopOnFloor = true;
+    [SerializeField] float floorY = 0.105f;
 
     VolleyballBallState state;
     Vector3 previousPosition;
@@ -37,11 +39,33 @@ public sealed class VolleyballBallRuntime : MonoBehaviour
 
     public void SetPaused(bool paused) => Paused = paused;
 
+    public void ResolveContact(Vector3 point, Vector3 normal, Vector3 surfaceVelocity,
+        VolleyballContactKind kind, float restitutionOverride = -1f, float frictionOverride = -1f)
+    {
+        var contact = VolleyballBallContactSolver.ForHand(point, normal, surfaceVelocity, kind);
+        if (restitutionOverride >= 0f) contact.Restitution = restitutionOverride;
+        if (frictionOverride >= 0f) contact.Friction = frictionOverride;
+        state = VolleyballBallContactSolver.Resolve(state, contact, fixedStep);
+    }
+
+    public void ResolveFloorContact()
+    {
+        var contact = VolleyballBallContactSolver.Floor(state.Position, Vector3.up);
+        state = VolleyballBallContactSolver.Resolve(state, contact, fixedStep);
+        state.Position = new Vector3(state.Position.x, floorY, state.Position.z);
+        if (stopOnFloor && Mathf.Abs(state.Velocity.y) < .35f) {
+            state.Velocity = new Vector3(state.Velocity.x * .35f, 0f, state.Velocity.z * .35f);
+            state.AngularVelocity *= .4f;
+            simulate = false;
+        }
+    }
+
     void FixedUpdate()
     {
         if (!initialized || !simulate || Paused) return;
         previousPosition = state.Position;
         state = VolleyballBallIntegrator.StepFixed(state, fixedStep, substeps, floatSeed);
+        if (state.Position.y <= floorY) ResolveFloorContact();
     }
 
     void Update()
