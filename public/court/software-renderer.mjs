@@ -1,5 +1,6 @@
 /* global document */
-import {sandGrains,beachPlanes} from './visual-style.mjs';
+import {sandGrains} from './visual-style.mjs';
+import {SEA,seaSample,shadeSea,seaMayBeVisible} from './sea-material.mjs';
 import {sandRayRow,sandPixelIndex} from './sand-material.mjs';
 import {skyUV} from './sky-material.mjs';
 /** Software perspective renderer for browsers without GPU WebGL support.
@@ -44,7 +45,7 @@ export function courtPrimitives(d,c){
  for(let i=0;i<=Math.round(c.netDepth/c.mesh);i++){const y=n.bottom+i*c.mesh;wires.push({a:[n.minX,y,0],b:[n.maxX,y,0],color:'#62636a',size:.004});}
  for(const a of d.antennas){wires.push({a:[a.x,a.bottom,0],b:[a.x,n.top,0],color:'#f5f0e2',size:c.antennaDiameter});for(let i=0;i<8;i++)wires.push({a:[a.x,n.top+i*.1,0],b:[a.x,n.top+(i+1)*.1,0],color:i%2?'#f5f0e2':'#df332f',size:c.antennaDiameter});}
  const shadows=d.posts.map(p=>({vertices:[[p.x-.12,.001,0],[p.x+.12,.001,0],[p.x+.12+.48*p.height,.001,-.55*p.height],[p.x-.12+.48*p.height,.001,-.55*p.height]],color:'rgba(81,74,55,.16)'}));
- const sea=beachPlanes().map(b=>({vertices:quad(b.x,b.z,b.w,b.l,b.y),color:b.color}));
+ const sea=[]; // water is ray-projected separately, not flat coloured stripes
  return {floor,sea,solids,wires,shadows,grains:sandGrains()};
 }
 function clippedSegment(a,b){
@@ -55,7 +56,7 @@ function clippedSegment(a,b){
 }
 export function createSoftwareRenderer(canvas,c){
  const ctx=canvas.getContext('2d',{alpha:false});if(!ctx)throw new Error('Canvas 2D unavailable');
- let model=null,photo=null,raster=null,skyPhoto=null,skyRaster=null,skyCacheKey=null,trainingBall=null,trainingTarget=null;
+ let model=null,photo=null,raster=null,skyPhoto=null,skyRaster=null,skyCacheKey=null,landCacheKey=null,seaRaster=null,seaCacheKey=null,trainingBall=null,trainingTarget=null;
  function drawSkyPhoto(s,w,h,fov){
   const scale=Math.min(1,960/w,720/h),rw=Math.max(1,Math.round(w*scale)),rh=Math.max(1,Math.round(h*scale));
   if(!skyRaster)skyRaster=document.createElement('canvas');
@@ -82,6 +83,8 @@ export function createSoftwareRenderer(canvas,c){
  function drawPhoto(s,w,h,fov){
   const scale=Math.min(1,960/w,720/h),rw=Math.max(1,Math.round(w*scale)),rh=Math.max(1,Math.round(h*scale));
   if(!raster)raster=document.createElement('canvas');
+  const key=[rw,rh,s.x,s.y,s.z,s.yaw,s.pitch,fov].join(':');
+  if(landCacheKey===key){ctx.drawImage(raster,0,0,w,h);return;}
   if(raster.width!==rw||raster.height!==rh){raster.width=rw;raster.height=rh;}
   const rc=raster.getContext('2d'),frame=rc.createImageData(rw,rh),out=frame.data;
   for(let y=0;y<rh;y++){
@@ -94,20 +97,52 @@ export function createSoftwareRenderer(canvas,c){
     out[j+3]=255;
    }
   }
-  rc.putImageData(frame,0,0);ctx.drawImage(raster,0,0,w,h);
+  rc.putImageData(frame,0,0);landCacheKey=key;ctx.drawImage(raster,0,0,w,h);
+ }
+ function drawSea(s,w,h,fov,time){
+  if(typeof document==='undefined'||!seaMayBeVisible(s,w,h,fov))return;
+  const scale=Math.min(1,560/w,380/h),rw=Math.max(1,Math.round(w*scale)),rh=Math.max(1,Math.round(h*scale));
+  const tick=Math.floor(time*10),key=[rw,rh,s.x,s.y,s.z,s.yaw,s.pitch,fov,tick,!!photo,!!skyPhoto].join(':');
+  if(!seaRaster)seaRaster=document.createElement('canvas');
+  if(key!==seaCacheKey){
+   if(seaRaster.width!==rw||seaRaster.height!==rh){seaRaster.width=rw;seaRaster.height=rh;}
+   const rc=seaRaster.getContext('2d'),frame=rc.createImageData(rw,rh),out=frame.data;
+   const color=[0,0,0],sand=[210,188,149],sky=[163,200,220],view=[0,0,0];
+   for(let y=0;y<rh;y++){
+    const row=sandRayRow(s,y+.5,rw,rh,fov);if(!row)continue;
+    let x=row.x,z=row.z;if(Math.max(x,x+row.dx*rw)<SEA.minX)continue;
+    for(let i=0;i<rw;i++,x+=row.dx,z+=row.dz){
+     if(x<SEA.minX||x>SEA.maxX||Math.abs(z)>SEA.halfLength)continue;
+     const q=seaSample(x,z,tick/10);if(q.d < -SEA.wetWidth)continue;
+     const len=Math.hypot(s.x-x,s.y,s.z-z);view[0]=(s.x-x)/len;view[1]=s.y/len;view[2]=(s.z-z)/len;
+     if(photo){const p=sandPixelIndex(x,z,photo.size);for(let c=0;c<3;c++)sand[c]=Math.min(255,photo.pixels[p+c]*1.28);}
+     if(skyPhoto){
+      const n=Math.hypot(q.dx,1,q.dz),nx=-q.dx/n,ny=1/n,nz=-q.dz/n,dot=nx*view[0]+ny*view[1]+nz*view[2];
+      const [u,v]=skyUV(2*dot*nx-view[0],Math.abs(2*dot*ny-view[1]),-(2*dot*nz-view[2]));
+      const k=4*(Math.min(skyPhoto.h-1,Math.floor(v*skyPhoto.h))*skyPhoto.w+Math.floor(u*skyPhoto.w));
+      for(let c=0;c<3;c++)sky[c]=skyPhoto.pixels[k+c];
+     }
+     shadeSea(q,view,sky,sand,color);const j=4*(y*rw+i),fade=1-Math.exp(-Math.pow(len*.008,2));
+     for(let c=0;c<3;c++)out[j+c]=color[c]*(1-fade)+[194,219,224][c]*fade;
+     out[j+3]=Math.round(255*Math.min(1,(q.d+SEA.wetWidth)/.24)*(1-Math.max(0,(row.t-225)/75)));
+    }
+   }
+   rc.putImageData(frame,0,0);seaCacheKey=key;
+  }
+  ctx.drawImage(seaRaster,0,0,w,h);
  }
  return {setTrainingVisual(ball,target){trainingBall=ball;trainingTarget=target;},setSkyImage(img){
   const c=document.createElement('canvas');c.width=2048;c.height=1024;
   const r=c.getContext('2d',{willReadFrequently:true});r.drawImage(img,0,0,c.width,c.height);
-  skyPhoto={w:c.width,h:c.height,pixels:r.getImageData(0,0,c.width,c.height).data};skyCacheKey=null;
+  skyPhoto={w:c.width,h:c.height,pixels:r.getImageData(0,0,c.width,c.height).data};skyCacheKey=null;seaCacheKey=null;
  },setSandImage(img){
   const c=document.createElement('canvas');c.width=c.height=512;
   const r=c.getContext('2d',{willReadFrequently:true});r.drawImage(img,0,0,512,512);
   const pixels=r.getImageData(0,0,512,512).data,mean=[0,0,0];
   for(let i=0;i<pixels.length;i+=4)for(let j=0;j<3;j++)mean[j]+=pixels[i+j];
   for(let j=0;j<3;j++)mean[j]/=512*512;
-  photo={pixels,size:512,mean};
- },setGeometry(d){model=courtPrimitives(d,c);},draw(s,w,h,fov,dpr=1){
+  photo={pixels,size:512,mean};landCacheKey=null;seaCacheKey=null;
+ },setGeometry(d){model=courtPrimitives(d,c);},draw(s,w,h,fov,dpr=1,time=0){
   if(!model||w<=0||h<=0)return;
   const bw=Math.round(w*dpr),bh=Math.round(h*dpr);if(canvas.width!==bw||canvas.height!==bh){canvas.width=bw;canvas.height=bh;}
   ctx.setTransform(dpr,0,0,dpr,0,0);
@@ -118,7 +153,8 @@ export function createSoftwareRenderer(canvas,c){
   const paint=p=>{ctx.beginPath();p.points.forEach((v,i)=>{if(i===0)ctx.moveTo(v[0],v[1]);else ctx.lineTo(v[0],v[1]);});ctx.closePath();ctx.fillStyle=p.color;ctx.fill();};
   const land=polygon(model.floor[0]);if(land)paint(land);
   if(photo)drawPhoto(s,w,h,fov);
-  for(const item of [...model.sea,...(photo?[]:[model.floor[1]])]){const p=polygon(item);if(p)paint(p);}
+  if(!photo){const p=polygon(model.floor[1]);if(p)paint(p);}
+  drawSea(s,w,h,fov,time);
   // World-anchored grains change size and location with camera perspective.
   for(const light of [false,true]){ctx.beginPath();
    for(const g of model.grains){if(g.light!==light)continue;const p=pr(view([g.x,.001,g.z]));if(!p||p[0]<0||p[0]>w||p[1]<0||p[1]>h)continue;const size=Math.min(3,g.diameter*p[2]);if(size<.35)continue;ctx.rect(p[0],p[1],size,size*.65);}

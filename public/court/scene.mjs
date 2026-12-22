@@ -4,9 +4,10 @@ import {COURT,geometry} from './geometry.mjs';
 import {cameraPreset,cameraState,moveCamera,renderPose} from './camera.mjs';
 import {createSoftwareRenderer} from './software-renderer.mjs';
 import {attachMovementKeys} from './controls.mjs';
-import {sandTexturePixels,skyTexturePixels,beachPlanes} from './visual-style.mjs';
+import {sandTexturePixels,skyTexturePixels} from './visual-style.mjs';
 import {SAND_FILES,sandUV} from './sand-material.mjs';
 import {SKY_FILE} from './sky-material.mjs';
+import {SEA,SEA_VERTEX,SEA_FRAGMENT,seaMayBeVisible} from './sea-material.mjs';
 import {mountTraining} from './training-controls.mjs';
 let canvas=document.querySelector('canvas');
 const status=document.querySelector('#status');
@@ -30,12 +31,12 @@ if(renderer){
 const scene=new T.Scene();
 scene.background=new T.Color('#b9dbe9');
 scene.fog=new T.FogExp2('#c4dce4',.011);
-let skyDome=null;
+let skyDome=null,seaMaterial=null,seaSky=null;
 const skyAsset=new URL('./court/textures/'+SKY_FILE,document.baseURI).href;
 if(renderer){
  // Built-in sphere material avoids custom shader compatibility issues.
  const skyTex=new T.DataTexture(skyTexturePixels(),512,256,T.RGBAFormat);
- skyTex.colorSpace=T.SRGBColorSpace;skyTex.wrapS=T.RepeatWrapping;skyTex.magFilter=skyTex.minFilter=T.LinearFilter;skyTex.needsUpdate=true;
+ skyTex.colorSpace=T.SRGBColorSpace;skyTex.wrapS=T.RepeatWrapping;skyTex.magFilter=skyTex.minFilter=T.LinearFilter;skyTex.needsUpdate=true;seaSky=skyTex;
  skyDome=new T.Mesh(new T.SphereGeometry(280,48,32),new T.MeshBasicMaterial({map:skyTex,side:T.BackSide,depthWrite:false,fog:false,toneMapped:false}));
  skyDome.renderOrder=-10;skyDome.frustumCulled=false;scene.add(skyDome);
  new T.TextureLoader().load(skyAsset,tex=>{
@@ -48,7 +49,7 @@ if(renderer){
     void main(){vec3 d=normalize(worldDirection);float u=fract(atan(d.z,d.x)/6.28318530718+0.5);float v=asin(clamp(d.y,-1.0,1.0))/3.14159265359+0.5;gl_FragColor=texture2D(panorama,vec2(u,v));
     #include <colorspace_fragment>
     }`});
-  previous.dispose();skyTex.dispose();canvas.dataset.skyMaterial='photo-webgl';
+  previous.dispose();seaSky=tex;if(seaMaterial)seaMaterial.uniforms.seaSky.value=tex;skyTex.dispose();canvas.dataset.skyMaterial='photo-webgl';
  },undefined,()=>{canvas.dataset.skyMaterial='gradient-fallback';});
 }
 scene.add(new T.HemisphereLight('#e5f4ff','#ad977a',1.7));
@@ -68,7 +69,7 @@ const sandAsset=name=>new URL('./court/textures/'+name,document.baseURI).href;
 function loadPhotographicSand(materials,descriptors){
  const loader=new T.TextureLoader();
  Promise.all(Object.values(SAND_FILES).map(name=>loader.loadAsync(sandAsset(name)))).then(([diffuse,normal,rough])=>{
-  diffuse.colorSpace=T.SRGBColorSpace;
+  diffuse.colorSpace=T.SRGBColorSpace;if(seaMaterial)seaMaterial.uniforms.seaSand.value=diffuse;
   for(let i=0;i<materials.length;i++){
    const m=materials[i],uv=sandUV(...descriptors[i]);
    const configure=(source)=>{const tex=source.clone();tex.wrapS=tex.wrapT=T.RepeatWrapping;tex.repeat.set(...uv.repeat);tex.offset.set(...uv.offset);tex.magFilter=T.LinearFilter;tex.minFilter=T.LinearMipmapLinearFilter;tex.anisotropy=Math.min(8,renderer.capabilities.getMaxAnisotropy());tex.needsUpdate=true;return tex;};
@@ -100,7 +101,9 @@ function rebuild(category){
   loadPhotographicSand(groundMaterials,[[137,240,-51.5,0],[d.ground.width,d.ground.length,0,0]]);
   const environment=new T.Group();scene.add(environment);
   ground(environment,137,240,-.009,groundMaterials[0],-51.5);
-  for(const b of beachPlanes())ground(environment,b.w,b.l,b.y,new T.MeshBasicMaterial({color:b.color,toneMapped:false}),b.x,b.z);
+  seaMaterial=new T.ShaderMaterial({uniforms:{seaTime:{value:0},seaSky:{value:seaSky},seaSand:{value:groundMaterials[0].map}},vertexShader:SEA_VERTEX,fragmentShader:SEA_FRAGMENT,fog:false,toneMapped:false});
+  ground(environment,SEA.maxX-SEA.minX,SEA.halfLength*2,-.003,seaMaterial,(SEA.maxX+SEA.minX)/2);
+  canvas.dataset.seaMaterial='animated-webgl';
  }
  ground(courtGroup,d.ground.width,d.ground.length,0,groundMaterials[1]);
  for(const a of d.lines)box(courtGroup,a.width,.004,a.length,a.x,.002,a.z,lineMat,false);
@@ -163,7 +166,7 @@ let last=null;
 canvas.addEventListener('pointerdown',e=>{canvas.setPointerCapture(e.pointerId);last=[e.clientX,e.clientY];canvas.focus();});
 canvas.addEventListener('pointermove',e=>{if(!last)return;setCamera({yaw:state.yaw-(e.clientX-last[0])*.005,pitch:state.pitch-(e.clientY-last[1])*.004});last=[e.clientX,e.clientY];});
 for(const ev of ['pointerup','pointercancel','lostpointercapture'])canvas.addEventListener(ev,()=>last=null);
-function drawSoftware(){if(software)software.draw(state,canvas.clientWidth,canvas.clientHeight,camera.fov,Math.min(devicePixelRatio,2));}
+function drawSoftware(){if(software)software.draw(state,canvas.clientWidth,canvas.clientHeight,camera.fov,Math.min(devicePixelRatio,2),performance.now()/1000);}
 function resize(){const {clientWidth:w,clientHeight:h}=canvas;if(w&&h){if(renderer)renderer.setSize(w,h,false);camera.aspect=w/h;camera.updateProjectionMatrix();drawSoftware();}}
 new ResizeObserver(resize).observe(canvas);
 rebuild('men');reset('overview');resize();
@@ -173,4 +176,5 @@ if(software){
  photo.onerror=()=>{canvas.dataset.skyMaterial='gradient-fallback';};photo.src=skyAsset;
 }
 mountTraining({camera:()=>({...state}),position:(p,z)=>setCamera({...cameraPreset(p),z}),visual:trainingVisual,netHeight:()=>geometry(document.querySelector('#category').value).net.top});
-if(renderer)renderer.setAnimationLoop(()=>renderer.render(scene,camera));
+if(renderer)renderer.setAnimationLoop(ms=>{if(seaMaterial)seaMaterial.uniforms.seaTime.value=ms/1000;renderer.render(scene,camera);});
+else {canvas.dataset.seaMaterial='animated-cpu';let lastSeaFrame=0;const seaLoop=ms=>{if(ms-lastSeaFrame>=100&&seaMayBeVisible(state,canvas.clientWidth,canvas.clientHeight,camera.fov)){lastSeaFrame=ms;drawSoftware();}window.requestAnimationFrame(seaLoop);};window.requestAnimationFrame(seaLoop);}
