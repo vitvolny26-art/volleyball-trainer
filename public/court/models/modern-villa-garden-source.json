@@ -19,15 +19,15 @@
     "texture": "CC0 grass source + adapted existing artistic mountain foliage/rock texture",
     "contact_shading": "Soft local vertex-color shadow derived from architecture footprint; geometry unchanged."
   },
-  "distant_horizon": "existing artistic panorama with mountain-only added ridge; not photogrammetry",
+  "distant_horizon": "Continuous metric terrain, no 2D horizon geometry or building image; natural mountain surface crops only.",
   "source_model": "Measured architectural mesh; original four-view design reference material projection and procedural PBR detail",
   "reference": "Owner-provided four-view modern villa: individually mapped photographic glazing and wood/stone details, generated neutral concrete, deck and water textures, orthogonal model built from measured metric building sections. Not a neural reconstruction and not a real installed building.",
   "reference_sha256": "4dd840f0df84bbfb2910292c4e5a2f7bbbfe7e98ea04493836114bf388efb1a1",
-  "triangles": 240176,
+  "triangles": 277808,
   "villa_triangles": 13372,
   "architectural_mesh_groups": 6,
-  "remaining_nodes": 117,
-  "material_count": 37,
+  "remaining_nodes": 118,
+  "material_count": 40,
   "building_levels": {
     "world_ground_m": 3.22,
     "deck_m": 5.398,
@@ -422,5 +422,15 @@
         "triangles": 2040
       }
     ]
+  },
+  "horizon_refinement": {
+    "base_triangles": 240176,
+    "added_triangles": 37632,
+    "peaks": 10,
+    "max_height_m": 78.92921396147557,
+    "old_horizon_active": false,
+    "old_buildings_in_textures": false,
+    "terrain_edges": "old outer ground opacity tapered; new terrain underlay extends behind visible local landscape; only non-building crop UV materials",
+    "rendered_in_both_modes": true
   }
 }

@@ -65,10 +65,11 @@ export function extractScanSources(T,root,textureReader=readTexture){
   const m=node.material;if(!m)throw Error('Missing material');
   if(m.map&&!cache.has(m.map))cache.set(m.map,textureReader(m.map));
   const indices=g.index?.array??Uint32Array.from({length:pos.count},(_,i)=>i),center=lo.map((x,i)=>(x+hi[i])/2),radius=Math.hypot(...hi.map((x,i)=>(x-lo[i])/2));
-  parts.push({world,indices,center,radius,material:{...textureMaterial(m,m.map?cache.get(m.map):undefined),soft:true,alpha:0}});
+  parts.push({worldTerrain:(node.name.startsWith('Natural_continuous_mountain_terrain')||node.parent?.name.startsWith('Natural_continuous_mountain_terrain')),world,indices,center,radius,material:{...textureMaterial(m,m.map?cache.get(m.map):undefined),soft:true,alpha:0}});
  });
  if(!parts.length)throw Error('Empty scan');
- return parts;
+ // Draw distant ground first so translucent foreground terrain borders blend onto land, rather than sand or sky.
+ return parts.sort((a,b)=>Number(b.worldTerrain)-Number(a.worldTerrain));
 }
 function readTexture(map){
  const image=map.image;if(!image)throw Error('Missing image');const canvas=document.createElement('canvas');canvas.width=image.width;canvas.height=image.height;

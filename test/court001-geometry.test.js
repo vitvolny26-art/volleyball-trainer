@@ -48,10 +48,12 @@ test('movement toolbar has four icon-only accessible arrow buttons',()=>{
 test('bottom HUD keeps gameplay view clear and controls independent',()=>{
  const html=readFileSync(new URL('../public/court.html',import.meta.url),'utf8');
  assert.match(html,/\.hud\{[^}]*bottom:max\(/);
- assert.ok(html.includes('grid-template-areas:"info net movement"'));
- assert.ok(html.includes('grid-template-areas:"info movement" "net movement"'));
+ assert.ok(html.includes('grid-template-areas:"exercise net movement"'));
+ assert.ok(html.includes('grid-template-areas:"exercise exercise" "net movement"'));
  assert.match(html,/\.movement-controls\{grid-area:movement;justify-self:end/);
- assert.match(html,/<footer class="hud"[^>]*>[\s\S]*<section class="info"[\s\S]*<div class="net-control">[\s\S]*<select id="category"/);
+ assert.match(html,/<section class="info"[^>]*>\s*<details><summary>Камера · настройки<\/summary>[\s\S]*<\/details>\s*<\/section>\s*<footer class="hud"[^>]*>[\s\S]*<section class="exercise-panel"[\s\S]*<div class="net-control">[\s\S]*<select id="category"/);
+ assert.match(html,/\.info\{[^}]*top:max\([^}]*left:max\(/);
+ assert.match(html,/\.exercise-panel\{grid-area:exercise;justify-self:start/);
  assert.doesNotMatch(html,/<header|class="panel"/);
  assert.match(html,/height:100dvh/);
  for(const id of ['category','netValue','fov','fovVal','rendererMode','status','error'])assert.equal((html.match(new RegExp('id="'+id+'"','g'))||[]).length,1);

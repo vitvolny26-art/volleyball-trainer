@@ -58,7 +58,8 @@ test('reference material refinement embeds a 2048 × 4096 hillside texture and t
  assert.deepEqual(meta.material_refinement.hill_texture_px,[2048,4096]);
  for(const name of ['Villa sculptural garden foliage','Villa coastal shrubs']){const m=material(name);assert.ok(rawTexture(m).length>1000);for(const mesh of j.meshes)for(const p of mesh.primitives)if(j.materials[p.material]===m)assert.ok(Number.isInteger(p.attributes.TEXCOORD_0));}
  assert.equal(meta.material_refinement.total_triangles,meta.landscape_refinement.base_triangles);
- assert.equal(meta.landscape_refinement.base_triangles+meta.landscape_refinement.added_triangles,meta.triangles);
+ assert.equal(meta.landscape_refinement.base_triangles+meta.landscape_refinement.added_triangles,meta.horizon_refinement.base_triangles);
+ assert.equal(meta.horizon_refinement.base_triangles+meta.horizon_refinement.added_triangles,meta.triangles);
 });
 
 
@@ -69,4 +70,13 @@ test('six diverse 3D palms and 28 other plants are grounded outside the volleyba
  assert.equal(l.placements.length,34);assert.equal(palms.length,6);assert.equal(new Set(l.placements.filter(x=>x.type.includes('palm')).map(x=>x.type)).size,3);
  for(const p of l.placements){const ray=new T.Raycaster(new T.Vector3(p.x,30,-p.z),new T.Vector3(0,-1,0)),hit=ray.intersectObjects(ground,false)[0];assert.ok(hit);assert.ok(Math.abs((p.y+.035)-hit.point.y)<.01);assert.ok(p.x<=-9||Math.abs(p.z)>=13)}
  assert.ok(l.plants_decorative_only);
+});
+
+
+test('old resort panorama is not loaded by either active renderer; mountains are true 3D terrain',async()=>{
+ globalThis.self=globalThis;globalThis.createImageBitmap=async()=>({width:1,height:1,close(){}});let p=new URL('../public/court/models/',import.meta.url),meta=JSON.parse(readFileSync(new URL('modern-villa-garden-source.json',p),'utf8')),b=readFileSync(new URL('modern-villa-garden.glb',p));
+ const gltf=await new GLTFLoader().setMeshoptDecoder(MeshoptDecoder).parseAsync(b.buffer.slice(b.byteOffset,b.byteOffset+b.byteLength),'');gltf.scene.updateMatrixWorld(true);
+ let n=0,tris=0,maxY=0;gltf.scene.traverse(m=>{if(!m.isMesh||!(m.name.startsWith('Natural_continuous_mountain_terrain')||m.parent?.name.startsWith('Natural_continuous_mountain_terrain')))return;n++;tris+=(m.geometry.index?.count??m.geometry.attributes.position.count)/3;maxY=Math.max(maxY,new T.Box3().setFromObject(m).max.y);assert.ok(m.material.map);});
+ assert.equal(n,3);assert.equal(tris,meta.horizon_refinement.added_triangles);assert.ok(maxY>50);assert.equal(meta.horizon_refinement.old_horizon_active,false);
+ const scene=readFileSync(new URL('../public/court/scene.mjs',import.meta.url),'utf8'),cpu=readFileSync(new URL('../public/court/software-renderer.mjs',import.meta.url),'utf8');assert.doesNotMatch(scene,/resort-hillside-villa\.webp|horizonMesh\(|resortAsset/);assert.doesNotMatch(cpu,/if\(scanParts\)drawDistantHorizon/);assert.match(scene,/continuous-world-terrain/);
 });

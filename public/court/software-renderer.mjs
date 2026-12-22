@@ -68,7 +68,7 @@ function cylinderFaces(r){
  return faces;
 }
 export function courtPrimitives(d,c){
- const floor=[{vertices:quad(-51.5,0,137,240,-.009),color:'#c9b797'},{vertices:quad(0,0,d.ground.width,d.ground.length,0),color:'#dcc5a0'},...d.lines.map(a=>({vertices:quad(a.x,a.z,a.width,a.length,.002),color:'#175580'}))];
+ const floor=[{vertices:quad(-166.5,0,367,700,-.009),color:'#c9b797'},{vertices:quad(0,0,d.ground.width,d.ground.length,0),color:'#dcc5a0'},...d.lines.map(a=>({vertices:quad(a.x,a.z,a.width,a.length,.002),color:'#175580'}))];
  const solids=[],wires=[],model=netDetails(d,c);
  for(const r of model.rods){
   if(r.r>=.016)solids.push(...cylinderFaces(r));
@@ -253,10 +253,10 @@ export function createSoftwareRenderer(canvas,c){
    const row=sandRayRow(s,y+.5,rw,rh,fov);if(!row)continue;
    let x=row.x,z=row.z;const fade=Math.min(.92,Math.max(0,(row.t-16)/95));
    for(let col=0;col<rw;col++,x+=row.dx,z+=row.dz){
-    if(x<-120||x>17||Math.abs(z)>120)continue;
+    if(x<-350||x>17||Math.abs(z)>350)continue;
     const i=sandPixelIndex(x,z,photo.size),j=4*(y*rw+col);
     const l=1+(reliefMultiplier(reliefSample(relief,x,z))-1)*(1-fade);
-    for(let c=0;c<3;c++)out[j+c]=Math.min(255,Math.round((photo.pixels[i+c]*(1-fade)+photo.mean[c]*fade)*1.37*l));
+    for(let c=0;c<3;c++)out[j+c]=Math.min(255,Math.round((photo.pixels[i+c]*(1-fade)+photo.mean[c]*fade)*1.37*l*(1-Math.min(.85,Math.max(0,(row.t-100)/220)))+[194,219,224][c]*Math.min(.85,Math.max(0,(row.t-100)/220))));
     out[j+3]=255;
    }
   }
@@ -316,7 +316,7 @@ export function createSoftwareRenderer(canvas,c){
   ctx.setTransform(dpr,0,0,dpr,0,0);
   const sky=ctx.createLinearGradient(0,0,0,h);sky.addColorStop(0,'#5a9ed0');sky.addColorStop(.60,'#d7e8eb');sky.addColorStop(1,'#e5e9e3');ctx.fillStyle=sky;ctx.fillRect(0,0,w,h);
   if(skyPhoto)drawSkyPhoto(s,w,h,fov);
-  const meshMode=!scanParts&&!!volumeFaces&&useVolumeProxy(s);if(scanParts)drawDistantHorizon(s,w,h,fov);else if(!meshMode)drawResort(s,w,h,fov);
+  const meshMode=!scanParts&&!!volumeFaces&&useVolumeProxy(s);if(!scanParts&&!meshMode)drawResort(s,w,h,fov);
   if(canvas.dataset)canvas.dataset.volumeView=scanParts?'textured-world-mesh-cpu':meshMode?'mesh-proxy-cpu':'photo-eye-level-cpu';
   const pr=p=>projectView(p,w,h,fov),view=p=>cameraPoint(p,s);
   const polygon=item=>{const points=clipNear(item.vertices.map(view));if(points.length<3)return null;return {points:points.map(pr),color:item.color,depth:points.reduce((a,p)=>a+p[2],0)/points.length};};
