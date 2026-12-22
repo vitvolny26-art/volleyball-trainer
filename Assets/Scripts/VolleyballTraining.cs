@@ -200,6 +200,7 @@ public sealed class VolleyballTraining : MonoBehaviour
     TechniqueEvaluation lastTechniqueEvaluation;
     bool hasTechniqueEvaluation;
     readonly VolleyballTrainer.Technique.TechniqueSessionStats techniqueStats = new VolleyballTrainer.Technique.TechniqueSessionStats();
+    readonly VolleyballTrainer.Technique.TechniqueSessionStats setTechniqueStats = new VolleyballTrainer.Technique.TechniqueSessionStats();
     string techniqueSummary;
     int attempts;
     Vector3 earlyAim,actualContact,impactBall,flightEnd,tossStart,opponentStrike;
@@ -319,7 +320,7 @@ public sealed class VolleyballTraining : MonoBehaviour
     public void NextAction(){
         if(State==Round.Feedback){
             waitingForNextAction=false;
-            if(Score.Finished){State=Round.Completed;SetMarkerVisible(false);techniqueSummary=techniqueStats.BuildSummary();Message=Score.Won?"УРОК ПРОЙДЕН":"УРОК НЕ ПРОЙДЕН";}
+            if(Score.Finished){State=Round.Completed;SetMarkerVisible(false);techniqueSummary=(Lesson==G.Set?setTechniqueStats:techniqueStats).BuildSummary();Message=Score.Won?"УРОК ПРОЙДЕН":"УРОК НЕ ПРОЙДЕН";}
             else PrepareRound();
             return;
         }
@@ -415,7 +416,8 @@ public sealed class VolleyballTraining : MonoBehaviour
             lastTechniqueEvaluation=Lesson==G.Bump
                 ?VolleyballTrainer.Technique.TechniqueContactEvaluator.EvaluateForearmPass(contactEvent)
                 :VolleyballTrainer.Technique.TechniqueContactEvaluator.EvaluateOverheadSet(contactEvent);
-            techniqueStats.Record(lastTechniqueEvaluation);
+            if(Lesson==G.Bump)techniqueStats.Record(lastTechniqueEvaluation);
+            else setTechniqueStats.Record(lastTechniqueEvaluation);
             hasTechniqueEvaluation=true;
         }
         // Hold duration alters launch velocity; gaze determines yaw and elevation.
