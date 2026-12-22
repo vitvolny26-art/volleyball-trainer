@@ -20,6 +20,16 @@
 10. **BOL002.10 — Unity adapter**: `BallIntegrator.cs`, `VolleyballAerodynamics.cs`, NUnit EditMode tests. Ожидает Unity-проект.
 11. **BOL002.11 — calibration**: сравнение траекторий с видео реальных float/topspin/serve и подбор `Cd/Cl`.
 
+## Training layer
+
+Переносимая логика тренировок добавлена в `src/exercises/training-session.js`:
+
+- `SERVE`, `SET`, `BUMP`;
+- пять уровней скорости и перемещения;
+- оценка контакта, момента, силы и направления;
+- матч до 15 побед или 15 поражений;
+- история каждой попытки и причина ошибки.
+
 ## Источники и решения
 
 - FIVB: 65–67 cm circumference, 260–280 g, pressure 0.30–0.325 kg/cm².
