@@ -111,3 +111,18 @@ export function applyContactProfile(state, contact, profile='BUMP', options={}) 
   const lifted=add(horizontal,vec(0,speed*config.verticalBias,0));
   return {...state,velocity:scale(normalize(lifted),Math.min(config.maxSpeed,length(lifted))),angularVelocity:scale(contact.spin??vec(),config.spinScale)};
 }
+
+export function collideBallWithFloor(state, floor={y:0}, options={}) {
+  if(!state||!floor||!finite(floor.y))throw new RangeError('Invalid floor contact state');
+  const radius=options.radius??BALL.radius;
+  if(state.position.y-radius>floor.y||state.velocity.y>=0)return {hit:false,state};
+  const restitution=options.restitution??.58, friction=options.friction??.32;
+  const velocity={x:state.velocity.x*(1-friction),y:-state.velocity.y*restitution,z:state.velocity.z*(1-friction)};
+  const angularVelocity=scale(state.angularVelocity??vec(),1-(options.spinLoss??.18));
+  return {hit:true,state:{...state,position:{...state.position,y:floor.y+radius},velocity,angularVelocity}};
+}
+
+export function decaySpin(state,dt,coefficient=.003) {
+  if(!state||!finite(dt)||dt<0||!finite(coefficient)||coefficient<0)throw new RangeError('Invalid spin decay');
+  return {...state,angularVelocity:scale(state.angularVelocity??vec(),Math.exp(-coefficient*dt))};
+}
