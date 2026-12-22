@@ -39,7 +39,69 @@ public sealed class LessonNetPath
     public bool HitMesh=>contacts.Exists(h=>!h.tape);
     public float Duration{get;private set;}
     public Vector3 End=>At(Duration);
+
+    struct Sample {public float time;public Vector3 position;public Quaternion rotation;}
+    readonly System.Collections.Generic.List<Sample> samples=new System.Collections.Generic.List<Sample>();
+    public bool Integrated=>samples.Count>0;
+    public bool HasLanding{get;private set;}
+    public Vector3 LandingPoint{get;private set;}
+    public float LandingTime{get;private set;}
+    public int FloorBounces{get;private set;}
+    public float InitialSpeed{get;private set;}
+    public float FinalSpeed{get;private set;}
+    int SampleIndex(float t){int lo=0,hi=samples.Count-1;while(lo<hi){int mid=(lo+hi+1)/2;if(samples[mid].time<=t)lo=mid;else hi=mid-1;}return lo;}
+    public Quaternion RotationAt(float t){
+        if(!Integrated)return Quaternion.Euler(t*45f,t*20f,0);
+        int i=SampleIndex(t);if(i==samples.Count-1)return samples[i].rotation;
+        return Quaternion.Slerp(samples[i].rotation,samples[i+1].rotation,Mathf.InverseLerp(samples[i].time,samples[i+1].time,t));
+    }
+    public float DescendingAtHeight(float height){
+        for(int i=1;i<samples.Count;i++){
+            if(HasLanding&&samples[i].time>LandingTime+.005f)break;
+            var a=samples[i-1];var b=samples[i];
+            if(a.position.y>=height&&b.position.y<height)return Mathf.Lerp(a.time,b.time,Mathf.InverseLerp(a.position.y,b.position.y,height));
+        }
+        return HasLanding?LandingTime:Duration;
+    }
+    public static LessonNetPath SolveIntegrated(VolleyballBallState initial,uint seed){
+        const float h=1f/240f;
+        var p=new LessonNetPath();var s=initial;s.Time=0;Quaternion rot=Quaternion.identity;
+        p.InitialSpeed=s.Velocity.magnitude;p.samples.Add(new Sample{time=0,position=s.Position,rotation=rot});
+        for(int i=0;i<1440;i++){
+            var next=VolleyballBallIntegrator.Step(s,h,seed);float floorTime=float.PositiveInfinity;
+            if(s.Position.y>=Radius-.0001f&&next.Position.y<=Radius&&next.Velocity.y<0)floorTime=h*Mathf.InverseLerp(s.Position.y,next.Position.y,Radius);
+            var local=new LessonFlight{start=s.Position,velocity=s.Velocity};
+            bool hitNet=FindHit(local,h,out Hit hit)&&hit.time<=floorTime&&p.contacts.Count<12;
+            float step=hitNet?Mathf.Max(.00001f,hit.time):float.IsInfinity(floorTime)?h:Mathf.Max(.00001f,floorTime);
+            var advanced=VolleyballBallIntegrator.Step(s,step,seed);
+            if(s.AngularVelocity.sqrMagnitude>1e-8f)rot=Quaternion.AngleAxis(s.AngularVelocity.magnitude*step*Mathf.Rad2Deg,s.AngularVelocity.normalized)*rot;
+            s=advanced;
+            if(hitNet){
+                s.Position=hit.center+hit.normal*.0015f;
+                var c=new VolleyballContact{Point=hit.center-hit.normal*Radius,Normal=hit.normal,SurfaceVelocity=Vector3.zero,Kind=VolleyballContactKind.Net,Restitution=hit.tape?.42f:.23f,Friction=hit.tape?.155f:.423f};
+                hit.time=s.Time;hit.before=s.Velocity;s=VolleyballBallContactSolver.Resolve(s,c);hit.after=s.Velocity;p.contacts.Add(hit);
+            }else if(!float.IsInfinity(floorTime)){
+                s.Position.y=Radius;if(!p.HasLanding){p.HasLanding=true;p.LandingTime=s.Time;p.LandingPoint=s.Position;}
+                var c=VolleyballBallContactSolver.Floor(s.Position-Vector3.up*Radius,Vector3.up);c.Restitution=.27f;c.Friction=.46f;
+                s=VolleyballBallContactSolver.Resolve(s,c);p.FloorBounces++;
+                if(s.Velocity.y<.55f||p.FloorBounces>=3){s.Velocity=Vector3.zero;s.AngularVelocity=Vector3.zero;p.samples.Add(new Sample{time=s.Time,position=s.Position,rotation=rot});break;}
+                s.Position.y=Radius+.0005f;
+            }
+            s.AngularVelocity=Vector3.ClampMagnitude(s.AngularVelocity,90f);p.samples.Add(new Sample{time=s.Time,position=s.Position,rotation=rot});
+        }
+        p.Duration=p.samples[p.samples.Count-1].time;p.FinalSpeed=s.Velocity.magnitude;return p;
+    }
+
     public bool CrossedAboveNet(float direction){
+        if(Integrated){
+            for(int i=1;i<samples.Count;i++){
+                var a=samples[i-1];var b=samples[i];if(HasLanding&&b.time>LandingTime+.005f)break;
+                if(a.position.z*direction<=0&&b.position.z*direction>0){
+                    Vector3 at=Vector3.Lerp(a.position,b.position,Mathf.InverseLerp(a.position.z,b.position.z,0));
+                    if(at.y>=Top+Radius-.002f&&Mathf.Abs(at.x)<=4f-Radius)return true;
+                }
+            }return false;
+        }
         foreach(var segment in segments){
             var f=segment.flight;
             if(f.velocity.z*direction<=0)continue;
@@ -51,6 +113,10 @@ public sealed class LessonNetPath
         return false;
     }
     public Vector3 At(float t){
+        if(Integrated){
+            int i=SampleIndex(t);if(i==samples.Count-1)return samples[i].position;
+            return Vector3.Lerp(samples[i].position,samples[i+1].position,Mathf.InverseLerp(samples[i].time,samples[i+1].time,t));
+        }
         if(segments.Count==0)return Vector3.zero;
         t=Mathf.Clamp(t,0,Duration);
         for(int i=segments.Count-1;i>=0;i--)if(t>=segments[i].start)return segments[i].flight.At(Mathf.Min(segments[i].duration,t-segments[i].start));
@@ -134,9 +200,12 @@ public sealed class VolleyballTraining : MonoBehaviour
     int attempts;
     Vector3 earlyAim,actualContact,impactBall,flightEnd,tossStart,opponentStrike;
     LessonFlight incoming,flight;
+    VolleyballBallState incomingLaunch;
+    LessonNetPath incomingPath;
+    float incomingTime;
     LessonNetPath netPath;
     public LessonNetPath ActiveFlight=>netPath;
-    float flightDuration,flightClock;
+    float flightDuration,flightClock,nextAimUpdate;
     LineRenderer targetRing,incomingRing,aimRing;
     Material targetMat,incomingMat,aimMat;
     GUIStyle title,label,large,small,helpText;
@@ -262,6 +331,17 @@ public sealed class VolleyballTraining : MonoBehaviour
                 Vector3 feed=new Vector3(IncomingStation.x,3.55f,-sign*1.35f);
                 incoming=LessonFlight.To(feed,actualContact,.82f);
             }
+            // Real fixed-time aerodynamic feed. Keep the incoming target planted in world space.
+            incomingTime=receiverEnd-receiverStart;
+            Vector3 feedSpin=Vector3.right*(Lesson==G.Bump?4f:1.5f)*-Sign;
+            uint feedSeed=(uint)attempts+1000u;
+            for(int retry=0;retry<4;retry++){
+                incomingLaunch=VolleyballBallIntegrator.To(incoming.start,actualContact,incomingTime,feedSpin,feedSeed);
+                incomingPath=LessonNetPath.SolveIntegrated(incomingLaunch,feedSeed);
+                if(!incomingPath.HitNet||incomingPath.Contacts[0].time>=incomingTime)break;
+                if(retry<3)incomingTime+=.12f;
+            }
+            receiverEnd=receiverStart+incomingTime;
             contactAt=receiverEnd;releaseAt=contactAt+(VolleyballGesturePreview.TrainingRelease(Lesson)-VolleyballGesturePreview.TrainingHit(Lesson));
         }else{windup=0;contactAt=VolleyballGesturePreview.TrainingHit(Lesson);releaseAt=VolleyballGesturePreview.TrainingRelease(Lesson);}
         cue=contactAt-(Lesson==G.Set?.19f:.28f);window=TimingWindow(Difficulty);State=Round.Approach;
@@ -284,9 +364,9 @@ public sealed class VolleyballTraining : MonoBehaviour
                 else p=LessonFlight.To(tossStart,opponentStrike,.55f).At(clock-.30f);
             }else{
                 float u=Mathf.Clamp01((clock-receiverStart)/(receiverEnd-receiverStart));
-                p=incoming.At(u*(Lesson==G.Bump?1.16f:.82f));
+                p=incomingPath.At(u*incomingTime);
             }
-            preview.SetTrainingBall(p,Quaternion.Euler(clock*35f,clock*22f,0));
+            preview.SetTrainingBall(p,clock<windup?Quaternion.Euler(clock*35f,clock*22f,0):incomingPath.RotationAt(Mathf.Max(0,clock-receiverStart)));
         }else if(Lesson!=G.Serve&&clock<=releaseAt){
             // During the cushion, the approaching ball reaches the planted player's hands.
             bool canReach=pressed&&AccurateTiming(pressTime,cue,Difficulty)&&Vector3.Distance(preview.TrainingContact,actualContact)<=PositionTolerance(Difficulty)&&handsReady;
@@ -315,8 +395,20 @@ public sealed class VolleyballTraining : MonoBehaviour
             flightDuration=Mathf.Max(.10f,flight.DescendingAt(Radius));
         }
         float resultTime=flightDuration;
-        netPath=LessonNetPath.Solve(flight,Mathf.Max(resultTime,flight.DescendingAt(Radius)));
-        flightDuration=netPath.Duration;flightEnd=Lesson==G.Serve||!validContact?netPath.End:netPath.At(resultTime);
+
+        uint seed=(uint)attempts;
+        Vector3 spin=validContact?Vector3.right*(Lesson==G.Serve?2f+Power*12f:Lesson==G.Set?1.5f:3.0f)*Sign+Vector3.up*Mathf.Clamp(TimingError*12f,-5f,5f):Vector3.zero;
+        var launch=validContact?VolleyballBallIntegrator.To(flight.start,flight.At(resultTime),resultTime,spin,seed):new VolleyballBallState(flight.start,flight.velocity,Vector3.zero);
+        if(validContact){
+            Vector3 approach=Lesson==G.Serve?Vector3.down*1.1f:VolleyballBallIntegrator.At(incomingLaunch,incomingTime,(uint)attempts+1000u).Velocity;
+            var before=new VolleyballBallState(launch.Position,approach,Vector3.zero);
+            var kind=Lesson==G.Serve?VolleyballContactKind.ServePalm:Lesson==G.Set?VolleyballContactKind.SetFingers:VolleyballContactKind.BumpForearms;
+            launch=VolleyballBallIntegrator.Strike(before,launch.Velocity,spin,kind);
+        }
+        netPath=LessonNetPath.SolveIntegrated(launch,seed);
+        resultTime=Lesson==G.Serve||!validContact?netPath.LandingTime:netPath.DescendingAtHeight(2.45f);
+        flightDuration=netPath.Duration;flightEnd=Lesson==G.Serve||!validContact?netPath.LandingPoint:netPath.At(resultTime);
+
         bool side=Lesson==G.Serve?Sign*flightEnd.z>0&&Sign*flightEnd.z<=8f:Sign*flightEnd.z<0&&Mathf.Abs(flightEnd.z)<=8f;
         bool zone=Vector2.Distance(new Vector2(flightEnd.x,flightEnd.z),new Vector2(Target.x,Target.z))<=TargetRadius(Difficulty);
         // A serve grazing the top tape can still be valid if its real landing is in the target.
@@ -342,7 +434,7 @@ public sealed class VolleyballTraining : MonoBehaviour
         flightClock=Mathf.Min(flightDuration,flightClock+dt);
         if(validContact)preview.AdvanceTraining(VolleyballGesturePreview.TrainingRelease(Lesson)+flightClock);
         else preview.AdvanceTraining(0);
-        preview.SetTrainingBall(netPath.At(flightClock),Quaternion.Euler(flightClock*45f,flightClock*20f,0));
+        preview.SetTrainingBall(netPath.At(flightClock),netPath.RotationAt(flightClock));
         if(flightClock>=flightDuration-.001f){Score.Record(plannedSuccess);feedback=0;State=Round.Feedback;Message=(plannedSuccess?"+1  ":"Ошибка  ")+Message;}
     }
     void BuildMarkers(){
@@ -359,7 +451,12 @@ public sealed class VolleyballTraining : MonoBehaviour
         targetRing.enabled=true;DrawRing(targetRing,Target,TargetRadius(Difficulty));incomingRing.enabled=Lesson!=G.Serve;DrawRing(incomingRing,IncomingStation,PositionTolerance(Difficulty));
         aimRing.enabled=State==Round.Ready||State==Round.Approach;Vector3 forward=Vector3.ProjectOnPlane(eyes.forward,Vector3.up).normalized;
         Vector3 origin=State==Round.Approach?preview.TrainingExit:eyes.position+forward*.3f+Vector3.up*(Lesson==G.Serve?.30f:Lesson==G.Set?.30f:-.25f);
-        var predicted=MakeHitFlight(origin,forward,pressed?Power:.50f);Vector3 aim=LessonNetPath.Solve(predicted,FlightResultTime(predicted)).End;DrawRing(aimRing,aim,.30f);
+        if(!aimRing.enabled||Time.unscaledTime<nextAimUpdate)return;
+        nextAimUpdate=Time.unscaledTime+.08f;
+        float power=pressed?Power:.50f;var predicted=MakeHitFlight(origin,forward,power);float t=FlightResultTime(predicted);
+        Vector3 spin=Vector3.right*(Lesson==G.Serve?2f+power*12f:Lesson==G.Set?1.5f:3f)*Sign;
+        var path=LessonNetPath.SolveIntegrated(VolleyballBallIntegrator.To(origin,predicted.At(t),t,spin,(uint)Mathf.Max(1,attempts)),(uint)Mathf.Max(1,attempts));
+        Vector3 aim=Lesson==G.Serve?path.LandingPoint:path.At(path.DescendingAtHeight(2.45f));DrawRing(aimRing,aim,.30f);
     }
     void DrawHelp(float scale){
         float right=Screen.width/scale;

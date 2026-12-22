@@ -15,3 +15,6 @@
 *.pidb
 *.booproj
 *.svd
+
+# Unity WebGL Burst generated files
+/Data/Plugins/lib_burst_generated.*

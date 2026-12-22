@@ -38,7 +38,12 @@ public static class VolleyballAerodynamics
     {
         if (velocity.sqrMagnitude < 1e-8f || angularVelocity.sqrMagnitude < 1e-8f)
             return Vector3.zero;
-        return Vector3.Cross(angularVelocity, velocity) * (MagnusCoefficient * AirDensity * Area / Mass);
+        float speed=velocity.magnitude;
+        Vector3 axis=Vector3.Cross(angularVelocity,velocity);
+        if(axis.sqrMagnitude<1e-10f)return Vector3.zero;
+        float spinRatio=angularVelocity.magnitude*Radius/speed;
+        float cl=Mathf.Min(.35f, .22f*spinRatio);
+        return axis.normalized*(.5f*AirDensity*speed*speed*Area*cl/Mass);
     }
 
     // Small seeded perturbation for a float serve. No global Random state is touched.
@@ -56,6 +61,6 @@ public static class VolleyballAerodynamics
     public static Vector3 Acceleration(Vector3 velocity, Vector3 angularVelocity, float time, uint seed = 0)
     {
         return Vector3.down * Gravity + Drag(velocity) + Magnus(velocity, angularVelocity)
-             + FloatAcceleration(velocity, time, seed);
+             + FloatAcceleration(velocity, time, seed)*(1f-Mathf.Clamp01(angularVelocity.magnitude/6f));
     }
 }
