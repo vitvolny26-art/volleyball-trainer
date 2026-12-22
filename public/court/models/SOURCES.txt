@@ -13,3 +13,17 @@ https://creativecommons.org/licenses/by/4.0/
 CC0: https://creativecommons.org/publicdomain/zero/1.0/
 The images and models are decorative; the physical volleyball court remains the original metric geometry.
 Optimized outputs: Meshopt, quantized positions/attributes and embedded WebP textures; Three.js MeshoptDecoder is bundled locally.
+
+Mooloolaba Esplanade — 3D Regional Model Mooloolaba Street Level, © SCC 2019, joint project Sunshine Coast Council / Queensland Department of Resources. CC BY 3.0 Australia.
+https://www.arcgis.com/home/item.html?id=401cc0889b464d4bbf99c79a21819c24
+https://creativecommons.org/licenses/by/3.0/au/
+Adapted: bounded metric crop, rotation to align the court with the coastline, source excluded from the metric free zone, sand seam blending and WebP/meshopt optimization. Source date 2019; virtual court is not a real installed court. Metadata: mooloolaba-coast-source.json.
+
+Coastal garden: original volumetric palms, broadleaf trees, shrubs, and flowers, generated as world-space meshes. Palm bark diffuse and normal maps from Poly Haven, CC0:
+https://polyhaven.com/a/palm_tree_bark
+Leaf color/vein texture adapted from Poly Haven Island Tree 01 (Rico Cilliers / Rob Tuytel), CC0:
+https://polyhaven.com/a/island_tree_01
+Ground materials from Poly Haven Rocky Terrain 02 and Aerial Grass Rock, CC0:
+https://polyhaven.com/a/rocky_terrain_02
+https://polyhaven.com/a/aerial_grass_rock
+The far mountain horizon uses the existing artistic resort panorama on a distant curved, fixed world-space arc; it is not photographic 3D terrain. The scanned waterfront buildings retain photographic baked materials. Textured garden geometry includes PBR bark normal maps in WebGL; software uses a textured depth-buffered projection and baked shading. All scenery is decorative, outside gameplay collision.

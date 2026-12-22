@@ -2,12 +2,14 @@
 import {sandGrains} from './visual-style.mjs';
 import {SEA,seaSample,shadeSea,seaMayBeVisible} from './sea-material.mjs';
 import {sandRayRow,sandPixelIndex} from './sand-material.mjs';
-import {reliefPixels,reliefIndex,reliefMultiplier} from './sand-relief.mjs';
+import {reliefPixels,reliefSample,reliefMultiplier} from './sand-relief.mjs';
 import {skyUV} from './sky-material.mjs';
 import {netDetails,NET_MATERIALS} from './net-detail.mjs';
 import {RESORT,resortRayRow,resortEdgeFade} from './resort-landscape.mjs';
 import {LEFT_PROPS,propCorners,propUV,shadowUV,blendPixel} from './left-resort.mjs';
 import {transformedFaces,useVolumeProxy} from './volume-resort.mjs';
+import {renderScan} from './scan-renderer.mjs';
+import {horizonUV} from './distant-horizon.mjs';
 /** Software perspective renderer for browsers without GPU WebGL support.
  * Uses the same world coordinates in metres, not a pre-rendered picture.
  */
@@ -96,7 +98,7 @@ function clippedSegment(a,b){
 export function createSoftwareRenderer(canvas,c){
  const relief=reliefPixels();
  const ctx=canvas.getContext('2d',{alpha:false});if(!ctx)throw new Error('Canvas 2D unavailable');
- let volumeFaces=null,volumeRaster=null,volumeKey=null;
+ let volumeFaces=null,volumeRaster=null,volumeKey=null,scanParts=null,scanRaster=null,scanKey=null,moving=false;
  let model=null,photo=null,raster=null,skyPhoto=null,skyRaster=null,skyCacheKey=null,landCacheKey=null,resortPhoto=null,resortRaster=null,resortCacheKey=null,leftPhoto=null,leftRaster=null,shadowRaster=null,leftCacheKey=null,seaRaster=null,seaCacheKey=null,trainingBall=null,trainingTarget=null;
  function drawSkyPhoto(s,w,h,fov){
   const scale=Math.min(1,1440/w,900/h),rw=Math.max(1,Math.round(w*scale)),rh=Math.max(1,Math.round(h*scale));
@@ -142,6 +144,28 @@ export function createSoftwareRenderer(canvas,c){
     }
    }
    rc.putImageData(frame,0,0);resortCacheKey=key;
+  }
+  ctx.drawImage(resortRaster,0,0,w,h);
+ }
+ function drawDistantHorizon(s,w,h,fov){
+  if(!resortPhoto)return;
+  const scale=Math.min(1,1440/w,900/h),rw=Math.max(1,Math.round(w*scale)),rh=Math.max(1,Math.round(h*scale));
+  const key=['arc',rw,rh,s.x,s.y,s.z,s.yaw,s.pitch,fov].join(':');
+  if(!resortRaster)resortRaster=document.createElement('canvas');
+  if(resortCacheKey!==key){
+   if(resortRaster.width!==rw||resortRaster.height!==rh){resortRaster.width=rw;resortRaster.height=rh;}
+   const c=resortRaster.getContext('2d'),frame=c.createImageData(rw,rh),out=frame.data;
+   for(let y=0;y<rh;y++){
+    const row=resortRayRow(s,y+.5,rw,rh,fov);let dx=row.dx,dz=row.dz;
+    for(let x=0;x<rw;x++,dx+=row.stepX,dz+=row.stepZ){
+     const uv=horizonUV(s,dx,row.dy,dz);if(!uv)continue;
+     const [u,v]=uv,k=4*(Math.min(resortPhoto.h-1,Math.floor(v*resortPhoto.h))*resortPhoto.w+Math.min(resortPhoto.w-1,Math.floor(u*resortPhoto.w))),j=4*(y*rw+x);
+     // subtle aerial haze matches the source buildings at distance.
+     for(let c=0;c<3;c++)out[j+c]=resortPhoto.pixels[k+c]*.84+[184,210,224][c]*.16;
+     out[j+3]=Math.round(resortPhoto.pixels[k+3]*resortEdgeFade(u));
+    }
+   }
+   c.putImageData(frame,0,0);resortCacheKey=key;
   }
   ctx.drawImage(resortRaster,0,0,w,h);
  }
@@ -206,6 +230,18 @@ export function createSoftwareRenderer(canvas,c){
   }
   ctx.drawImage(volumeRaster,0,0,w,h);
  }
+ function drawScan(s,w,h,fov){
+  if(!scanParts)return;
+  const scale=Math.min(moving?1:1.45,(moving?720:1856)/w,(moving?480:1160)/h),rw=Math.max(1,Math.round(w*scale)),rh=Math.max(1,Math.round(h*scale));
+  const key=[rw,rh,s.x,s.y,s.z,s.yaw,s.pitch,fov].join(':');
+  if(!scanRaster)scanRaster=document.createElement('canvas');
+  if(key!==scanKey){
+   if(scanRaster.width!==rw||scanRaster.height!==rh){scanRaster.width=rw;scanRaster.height=rh;}
+   const c=scanRaster.getContext('2d'),frame=c.createImageData(rw,rh);
+   renderScan(frame.data,rw,rh,fov,scanParts,cameraPoint,s);c.putImageData(frame,0,0);scanKey=key;
+  }
+  ctx.drawImage(scanRaster,0,0,w,h);
+ }
  function drawPhoto(s,w,h,fov){
   const scale=Math.min(1,1440/w,900/h),rw=Math.max(1,Math.round(w*scale)),rh=Math.max(1,Math.round(h*scale));
   if(!raster)raster=document.createElement('canvas');
@@ -219,7 +255,7 @@ export function createSoftwareRenderer(canvas,c){
    for(let col=0;col<rw;col++,x+=row.dx,z+=row.dz){
     if(x<-120||x>17||Math.abs(z)>120)continue;
     const i=sandPixelIndex(x,z,photo.size),j=4*(y*rw+col);
-    const l=1+(reliefMultiplier(relief[reliefIndex(x,z)])-1)*(1-fade);
+    const l=1+(reliefMultiplier(reliefSample(relief,x,z))-1)*(1-fade);
     for(let c=0;c<3;c++)out[j+c]=Math.min(255,Math.round((photo.pixels[i+c]*(1-fade)+photo.mean[c]*fade)*1.37*l));
     out[j+3]=255;
    }
@@ -258,7 +294,7 @@ export function createSoftwareRenderer(canvas,c){
   }
   ctx.drawImage(seaRaster,0,0,w,h);
  }
- return {setVolumeAssets(data){volumeFaces=transformedFaces(data);volumeKey=null;},setTrainingVisual(ball,target){trainingBall=ball;trainingTarget=target;},setLeftImages(images){
+ return {setScanAssets(data){scanParts=data;scanKey=null;},setMoving(active){if(active!==moving){moving=active;scanKey=null;}},setVolumeAssets(data){volumeFaces=transformedFaces(data);volumeKey=null;},setTrainingVisual(ball,target){trainingBall=ball;trainingTarget=target;},setLeftImages(images){
   leftPhoto={};for(const [name,img] of Object.entries(images)){const c=document.createElement('canvas');c.width=img.naturalWidth||img.width;c.height=img.naturalHeight||img.height;const r=c.getContext('2d',{willReadFrequently:true});r.drawImage(img,0,0,c.width,c.height);leftPhoto[name]={w:c.width,h:c.height,pixels:r.getImageData(0,0,c.width,c.height).data};}leftCacheKey=null;
  },setResortImage(img){
   const c=document.createElement('canvas');c.width=img.naturalWidth||img.width;c.height=img.naturalHeight||img.height;
@@ -280,16 +316,17 @@ export function createSoftwareRenderer(canvas,c){
   ctx.setTransform(dpr,0,0,dpr,0,0);
   const sky=ctx.createLinearGradient(0,0,0,h);sky.addColorStop(0,'#5a9ed0');sky.addColorStop(.60,'#d7e8eb');sky.addColorStop(1,'#e5e9e3');ctx.fillStyle=sky;ctx.fillRect(0,0,w,h);
   if(skyPhoto)drawSkyPhoto(s,w,h,fov);
-  const meshMode=!!volumeFaces&&useVolumeProxy(s);if(!meshMode)drawResort(s,w,h,fov);
-  if(canvas.dataset)canvas.dataset.volumeView=meshMode?'mesh-proxy-cpu':'photo-eye-level-cpu';
+  const meshMode=!scanParts&&!!volumeFaces&&useVolumeProxy(s);if(scanParts)drawDistantHorizon(s,w,h,fov);else if(!meshMode)drawResort(s,w,h,fov);
+  if(canvas.dataset)canvas.dataset.volumeView=scanParts?'photogrammetry-cpu':meshMode?'mesh-proxy-cpu':'photo-eye-level-cpu';
   const pr=p=>projectView(p,w,h,fov),view=p=>cameraPoint(p,s);
   const polygon=item=>{const points=clipNear(item.vertices.map(view));if(points.length<3)return null;return {points:points.map(pr),color:item.color,depth:points.reduce((a,p)=>a+p[2],0)/points.length};};
   const paint=p=>{ctx.beginPath();p.points.forEach((v,i)=>{if(i===0)ctx.moveTo(v[0],v[1]);else ctx.lineTo(v[0],v[1]);});ctx.closePath();ctx.fillStyle=p.color;ctx.fill();};
   const land=polygon(model.floor[0]);if(land)paint(land);
   if(photo)drawPhoto(s,w,h,fov);
   if(!photo){const p=polygon(model.floor[1]);if(p)paint(p);}
+  if(scanParts)drawScan(s,w,h,fov);
   drawSea(s,w,h,fov,time);
-  if(meshMode)drawVolume(s,w,h,fov);else drawLeft(s,w,h,fov);
+  if(!scanParts){if(meshMode)drawVolume(s,w,h,fov);else drawLeft(s,w,h,fov);}
   // World-anchored grains change size and location with camera perspective.
   for(const light of [false,true]){ctx.beginPath();
    for(const g of model.grains){if(g.light!==light)continue;const p=pr(view([g.x,.001,g.z]));if(!p||p[0]<0||p[0]>w||p[1]<0||p[1]>h)continue;const size=Math.min(3,g.diameter*p[2]);if(size<.35)continue;ctx.rect(p[0],p[1],size,size*.65);}
