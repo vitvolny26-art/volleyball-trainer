@@ -14,6 +14,9 @@ public sealed class VolleyballGesturePreview : MonoBehaviour
     Quaternion baseRotation,bodyRotation,baseLocalRotation,anchorRotation;
     Vector3 serveRelease,serveContact,serveExit,setContact,bumpContact,serveTossVelocity,serveFlightVelocity;
     float serveLeftSkin,serveRightSkin,serveLandTime;
+    float bumpSkinR,bumpSkinL;Vector3 bumpExit,bumpIncomingStart,bumpIncomingVelocity;
+    const float BumpHit=1.20f,BumpRelease=1.27f;
+    public Vector3 BumpBallCenter=>ball.position;
     const float TossRelease=1.30f, PalmStrike=1.73f, PalmRelease=1.80f;
     public float ServeLeftSkinOffset=>serveLeftSkin; public float ServeRightSkinOffset=>serveRightSkin;
     public Vector3 ServeBallCenter=>ball.position;
@@ -40,11 +43,16 @@ public sealed class VolleyballGesturePreview : MonoBehaviour
     static H SetL=>new H(new Vector3(-.145f,.080f,.255f),new Vector3(.37f,.79f,.49f),new Vector3(.65f,.50f,.56f),new Vector3(-1,-.35f,0),.12f,.23f,.08f);
     static H SetOutR=>new H(new Vector3(.13f,.125f,.285f),new Vector3(-.29f,.74f,.60f),new Vector3(-.6f,.47f,.64f),new Vector3(.8f,-.35f,.2f));
     static H SetOutL=>new H(new Vector3(-.13f,.125f,.285f),new Vector3(.29f,.74f,.60f),new Vector3(.6f,.47f,.64f),new Vector3(-.8f,-.35f,.2f));
-    static H BumpR=>new H(new Vector3(.033f,-.33f,.442f),new Vector3(-.06f,.04f,1),new Vector3(-1,.03f,0),new Vector3(.10f,-1,.25f),.83f,.92f,.1f);
-    static H BumpL=>new H(new Vector3(-.033f,-.33f,.442f),new Vector3(.06f,.04f,1),new Vector3(1,.03f,0),new Vector3(-.10f,-1,.25f),.66f,.80f,.1f);
-    static H BumpOutR=>new H(new Vector3(.034f,-.24f,.448f),new Vector3(-.06f,.14f,.98f),new Vector3(-1,0,-.06f),new Vector3(.1f,-1,.2f),.83f,.92f,.1f);
-    static H BumpOutL=>new H(new Vector3(-.034f,-.24f,.448f),new Vector3(.06f,.14f,.98f),new Vector3(1,0,-.06f),new Vector3(-.1f,-1,.2f),.66f,.80f,.1f);
-
+    // Strong-serve receive: one closed fist is enclosed by the other hand.
+    // Thumbs are parallel; the forearms create a single broad, angled surface.
+    // Overlapping palm-in-palm grip: right palm rests in the left, the four
+    // fingers are folded together underneath, with just the thumbs paired on top.
+    static H BumpR=>new H(new Vector3(.021f,-.375f,.467f),new Vector3(-.25f,-.09f,.965f),new Vector3(-.20f,-.98f,0),new Vector3(.3f,-1,.08f),.69f,.73f,0);
+    static H BumpL=>new H(new Vector3(-.028f,-.390f,.470f),new Vector3(.31f,-.35f,.884f),new Vector3(.66f,.75f,0),new Vector3(-.3f,-1,.08f),1f,.96f,0);
+    static H BumpDownR=>new H(new Vector3(.021f,-.404f,.452f),new Vector3(-.25f,-.09f,.965f),new Vector3(-.20f,-.98f,0),new Vector3(.3f,-1,.08f),.69f,.73f,0);
+    static H BumpDownL=>new H(new Vector3(-.028f,-.419f,.455f),new Vector3(.31f,-.35f,.884f),new Vector3(.66f,.75f,0),new Vector3(-.3f,-1,.08f),1f,.96f,0);
+    static H BumpOutR=>new H(new Vector3(.021f,-.333f,.477f),new Vector3(-.25f,-.03f,.968f),new Vector3(-.20f,-.98f,0),new Vector3(.3f,-1,.08f),.69f,.73f,0);
+    static H BumpOutL=>new H(new Vector3(-.028f,-.348f,.480f),new Vector3(.31f,-.28f,.909f),new Vector3(.66f,.75f,0),new Vector3(-.3f,-1,.08f),1f,.96f,0);
     public void Configure(VolleyballHandRig handRig,Transform eye,Transform previewBall){rig=handRig;eyes=eye;ball=previewBall;}
     void Awake(){if(ball)ball.gameObject.SetActive(false);}
     void Update()
@@ -77,7 +85,7 @@ public sealed class VolleyballGesturePreview : MonoBehaviour
     void Begin(Gesture gesture)
     {
         if(active)StopPreview();mode=gesture;active=true;paused=true;bodyPosition=transform.position;bodyRotation=transform.rotation;
-        basePosition=eyes.position;baseRotation=gesture==Gesture.Serve?transform.rotation:eyes.rotation;baseLocalRotation=eyes.localRotation;anchorOffset=rig.transform.localPosition;anchorRotation=rig.transform.localRotation;
+        basePosition=eyes.position;baseRotation=gesture==Gesture.Serve||gesture==Gesture.Bump?transform.rotation:eyes.rotation;baseLocalRotation=eyes.localRotation;anchorOffset=rig.transform.localPosition;anchorRotation=rig.transform.localRotation;
         ball.gameObject.SetActive(true);
         if(gesture==Gesture.Serve){
             ApplyPose(ServeCockRight,ServeLiftLeft,0);
@@ -101,18 +109,48 @@ public sealed class VolleyballGesturePreview : MonoBehaviour
         // Ball rests above both fingertip pads, between the mirrored hands.
         Vector3 sA=rig.BonePosition("f_middle.02.R"),sB=rig.BonePosition("f_middle.02.L");
         setContact=ToFrame((sA+sB)*.5f+baseRotation*new Vector3(0,.085f,.035f));
-        ApplyPose(BumpR,BumpL,0);
-        Vector3 foreR=Vector3.Lerp(rig.BonePosition("forearm.R"),rig.BonePosition("hand.R.control"),.58f),foreL=Vector3.Lerp(rig.BonePosition("forearm.L"),rig.BonePosition("hand.L.control"),.58f);
-        bumpContact=ToFrame((foreR+foreL)*.5f+baseRotation*new Vector3(0,.137f,.018f));
+        if(gesture==Gesture.Bump){
+            ApplyPose(BumpR,BumpL,0,0,1f);
+            PlatformGeometry(out Vector3 right,out Vector3 left,out Vector3 n);
+            bumpSkinR=rig.MeasureSkinOffset(right,n);bumpSkinL=rig.MeasureSkinOffset(left,n);
+            bumpContact=ToFrame(PlatformBallCenter());
+            ApplyPose(BumpDownR,BumpDownL,0,0,1f);bumpExit=ToFrame(PlatformBallCenter());
+            // Slowed demonstration of the last, fast segment of a real incoming serve.
+            bumpIncomingStart=new Vector3(0,.92f,8.4f);
+            const float flight=.53f;
+            bumpIncomingVelocity=(bumpContact-bumpIncomingStart-new Vector3(0,-4.905f*flight*flight,0))/flight;
+        }
         rig.SetReadyPose();ApplySample(0);
     }
     Vector3 ToFrame(Vector3 world)=>Quaternion.Inverse(baseRotation)*(world-basePosition);
-    void ApplyPose(H right,H left,float tiltUp,float yaw=0)
+    void ApplyPose(H right,H left,float tiltUp,float yaw=0,float platformGrip=0)
     {
-        eyes.localRotation=(mode==Gesture.Serve?Quaternion.identity:baseLocalRotation)*Quaternion.Euler(-tiltUp,yaw,0);
+        eyes.localRotation=(mode==Gesture.Serve||mode==Gesture.Bump?Quaternion.identity:baseLocalRotation)*Quaternion.Euler(-tiltUp,yaw,0);
         // Compensate for preview gaze tilt: shoulders stay in the original eye/body frame.
         rig.transform.SetPositionAndRotation(basePosition+baseRotation*anchorOffset,baseRotation*anchorRotation);
-        rig.PoseDetailed(right,left,basePosition,baseRotation);
+        rig.PoseDetailed(right,left,basePosition,baseRotation,platformGrip);
+    }
+    // Lower third of both forearms: equal contact above the wrists, not hands.
+    void PlatformGeometry(out Vector3 right,out Vector3 left,out Vector3 normal)
+    {
+        var er=rig.BonePosition("forearm.R");var el=rig.BonePosition("forearm.L");
+        var wr=rig.BonePosition("hand.R.control");var wl=rig.BonePosition("hand.L.control");
+        right=Vector3.Lerp(er,wr,.67f);left=Vector3.Lerp(el,wl,.67f);
+        Vector3 axis=((wr-er)+(wl-el)).normalized;
+        normal=Vector3.Cross(axis,(right-left).normalized).normalized;
+        if(Vector3.Dot(normal,baseRotation*Vector3.up)<0)normal=-normal;
+    }
+    public void GetPlatformSkin(out Vector3 right,out Vector3 left,out Vector3 normal)
+    {
+        PlatformGeometry(out right,out left,out normal);
+        right+=normal*bumpSkinR;left+=normal*bumpSkinL;
+    }
+    Vector3 PlatformBallCenter()
+    {
+        GetPlatformSkin(out Vector3 r,out Vector3 l,out Vector3 n);
+        var width=(r-l);float half=width.magnitude*.5f;
+        n=Vector3.ProjectOnPlane(n,width.normalized).normalized;
+        return (r+l)*.5f+n*Mathf.Sqrt(Mathf.Max(.0001f,Radius*Radius-half*half));
     }
     static float Ease(float a,float b,float t)=>Mathf.SmoothStep(0,1,Mathf.InverseLerp(a,b,t));
     static Vector3 Arc(Vector3 a,Vector3 b,float t,float height)=>Vector3.Lerp(a,b,t)+Vector3.up*(Mathf.Sin(Mathf.PI*t)*height);
@@ -174,12 +212,29 @@ public sealed class VolleyballGesturePreview : MonoBehaviour
         }
         else
         {
-            const float contact=1.2f;
-            r=H.Lerp(RightReady,BumpR,Ease(.15f,.84f,t));l=H.Lerp(LeftReady,BumpL,Ease(.15f,.84f,t));
-            gaze=-28*Ease(.10f,.72f,t);
-            if(t<contact){Phase=t<.84f?"JOIN_FOREARMS":"PLATFORM_READY";at=Arc(new Vector3(0,.04f,2.4f),bumpContact,Mathf.InverseLerp(0,contact,t),.12f);}
-            else{Phase=t<1.48f?"FOREARM_CONTACT":"FOLLOW_THROUGH";r=H.Lerp(BumpR,BumpOutR,Ease(contact,1.47f,t));l=H.Lerp(BumpL,BumpOutL,Ease(contact,1.47f,t));r=H.Lerp(r,RightReady,Ease(1.65f,2.25f,t));l=H.Lerp(l,LeftReady,Ease(1.65f,2.25f,t));gaze=Mathf.Lerp(-28,0,Ease(contact,1.9f,t));at=Flight(bumpContact,t-contact,new Vector3(0,4.3f,4.3f));}
-            ApplyPose(r,l,gaze);
+            float grip=Ease(.08f,.68f,t);
+            r=H.Lerp(RightReady,BumpR,grip);l=H.Lerp(LeftReady,BumpL,grip);
+            if(t<BumpHit){
+                Phase=t<.68f?"JOIN_FOREARMS":"PLATFORM_READY";
+                float u=Mathf.InverseLerp(0,BumpHit,t)*.53f;
+                at=bumpIncomingStart+bumpIncomingVelocity*u+new Vector3(0,-4.905f*u*u,0);
+                float ballAngle=Mathf.Atan2(at.y,new Vector2(at.x,at.z).magnitude)*Mathf.Rad2Deg;
+                gaze=Mathf.Lerp(ballAngle,-35f,.48f*Ease(.08f,.75f,t));
+            }else if(t<=BumpRelease){
+                Phase="FOREARM_CONTACT";float u=Mathf.InverseLerp(BumpHit,BumpRelease,t);
+                r=H.Lerp(BumpR,BumpDownR,u);l=H.Lerp(BumpL,BumpDownL,u);gaze=-35f;
+            }else{
+                Phase=t<BumpRelease+.18f?"ABSORB_AND_GUIDE":"FOLLOW_THROUGH";
+                r=H.Lerp(BumpDownR,BumpOutR,Ease(BumpRelease,BumpRelease+.18f,t));
+                l=H.Lerp(BumpDownL,BumpOutL,Ease(BumpRelease,BumpRelease+.18f,t));
+                float recover=Ease(1.70f,2.25f,t);
+                r=H.Lerp(r,RightReady,recover);l=H.Lerp(l,LeftReady,recover);grip=1-recover;
+                // Gentle upward pass toward the setter, not a powerful arm swing.
+                at=Flight(bumpExit,t-BumpRelease,new Vector3(0,5.65f,4.4f));
+                gaze=Mathf.Lerp(-35f,0f,Ease(BumpRelease,1.94f,t));
+            }
+            ApplyPose(r,l,gaze,0,grip);
+            if(t>=BumpHit&&t<=BumpRelease)at=ToFrame(PlatformBallCenter());
         }
         ball.position=basePosition+baseRotation*at;
         float spin=mode==Gesture.Serve?5f*Mathf.InverseLerp(PalmStrike,PalmRelease,t)+Mathf.Max(0,t-PalmRelease)*8f:t*40f;

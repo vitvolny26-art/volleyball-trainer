@@ -42,23 +42,25 @@ public sealed class VolleyballHandRig : MonoBehaviour
     }
     // A fixed physical eye frame keeps the body from rotating with a temporary gaze tilt.
     // Palm normals and fingertip directions independently control pronation and posture.
-    public void PoseDetailed(HandPose right,HandPose left,Vector3 framePosition,Quaternion frameRotation)
+    public void PoseDetailed(HandPose right,HandPose left,Vector3 framePosition,Quaternion frameRotation,float platformGrip=0)
     {
-        ResetRest();ApplyHand("R",1f,right,framePosition,frameRotation);ApplyHand("L",-1f,left,framePosition,frameRotation);
+        ResetRest();ApplyHand("R",1f,right,framePosition,frameRotation,platformGrip);ApplyHand("L",-1f,left,framePosition,frameRotation,platformGrip);
+        if(platformGrip>0){AlignPlatformThumb("R",1f,frameRotation,platformGrip);AlignPlatformThumb("L",-1f,frameRotation,platformGrip);}
     }
-    void ApplyHand(string suffix,float side,HandPose h,Vector3 origin,Quaternion rotation)
+    void ApplyHand(string suffix,float side,HandPose h,Vector3 origin,Quaternion rotation,float platformGrip)
     {
         Vector3 finger=h.digit.normalized;
         Vector3 normal=Vector3.ProjectOnPlane(h.palm,finger).normalized;
         if(normal.sqrMagnitude<.01f)normal=Vector3.ProjectOnPlane(Vector3.down,finger).normalized;
         Vector3 thumb=side>0?Vector3.Cross(normal,finger):Vector3.Cross(finger,normal);
-        Solve(suffix,side,h.wrist,finger,thumb,h.elbow,origin,rotation,h.primaryCurl,h.outerCurl,h.thumbCurl);
+        Solve(suffix,side,h.wrist,finger,thumb,h.elbow,origin,rotation,h.primaryCurl,h.outerCurl,h.thumbCurl,platformGrip);
     }
-    void Solve(string suffix,float side,Vector3 wrist,Vector3 digitDirection,Vector3 thumbDirection,Vector3 elbowHint,Vector3 framePosition,Quaternion frameRotation,float primary,float outer,float thumbCurl)
+    void Solve(string suffix,float side,Vector3 wrist,Vector3 digitDirection,Vector3 thumbDirection,Vector3 elbowHint,Vector3 framePosition,Quaternion frameRotation,float primary,float outer,float thumbCurl,float platformGrip=0)
     {
         Transform upper=map["upper_arm."+suffix],forearm=map["forearm."+suffix],handControl=map["hand."+suffix+".control"],hand=map["hand."+suffix];
         Transform middle=map["f_middle.03."+suffix],index=map["palm_index."+suffix],pinky=map["palm_pinky."+suffix];
         Vector3 shoulder=upper.position;float l1=Vector3.Distance(shoulder,forearm.position),l2=Vector3.Distance(forearm.position,handControl.position);
+        Vector3 innerLocal=forearm.InverseTransformDirection(GetPalmNormal(suffix));
         Vector3 axisLocal=forearm.InverseTransformDirection(handControl.position-forearm.position).normalized;
         Vector3 desired=framePosition+frameRotation*wrist,delta=desired-shoulder;
         float dist=Mathf.Clamp(delta.magnitude,Mathf.Abs(l1-l2)+.005f,l1+l2-.004f);
@@ -69,16 +71,33 @@ public sealed class VolleyballHandRig : MonoBehaviour
         float along=(l1*l1-l2*l2+dist*dist)/(2f*dist),h=Mathf.Sqrt(Mathf.Max(0,l1*l1-along*along));Vector3 elbow=shoulder+axis*along+bend*h;
         upper.rotation=Quaternion.FromToRotation(forearm.position-shoulder,elbow-shoulder)*upper.rotation;
         forearm.rotation=Quaternion.FromToRotation(forearm.TransformDirection(axisLocal),target-forearm.position)*forearm.rotation;
+        if(platformGrip>0){
+            Vector3 longAxis=(target-elbow).normalized;
+            Vector3 now=Vector3.ProjectOnPlane(forearm.TransformDirection(innerLocal),longAxis).normalized;
+            Vector3 desiredUp=Vector3.ProjectOnPlane(frameRotation*new Vector3(0,1,.17f),longAxis).normalized;
+            float roll=Mathf.Clamp(Vector3.SignedAngle(now,desiredUp,longAxis),-85,85);
+            forearm.rotation=Quaternion.AngleAxis(roll*platformGrip,longAxis)*forearm.rotation;
+        }
         handControl.position=target;
         Vector3 currentDigit=(middle.position-hand.position).normalized,currentThumb=(index.position-pinky.position).normalized;
         Vector3 requestedDigit=frameRotation*digitDirection.normalized,requestedThumb=frameRotation*thumbDirection.normalized;
         handControl.rotation=Quaternion.LookRotation(requestedDigit,requestedThumb)*Quaternion.Inverse(Quaternion.LookRotation(currentDigit,currentThumb))*handControl.rotation;
         Vector3 palmNormal=GetPalmNormal(suffix);
-        Curl(suffix,"f_index.",primary,palmNormal);Curl(suffix,"f_middle.",primary,palmNormal);
-        Curl(suffix,"f_ring.",outer,palmNormal);Curl(suffix,"f_pinky.",outer,palmNormal);
+        Curl(suffix,"f_index.",primary,palmNormal,platformGrip);Curl(suffix,"f_middle.",primary,palmNormal,platformGrip);
+        Curl(suffix,"f_ring.",outer,palmNormal,platformGrip);Curl(suffix,"f_pinky.",outer,palmNormal,platformGrip);
         Curl(suffix,"thumb.",thumbCurl*.7f,palmNormal);
     }
-    void Curl(string suffix,string prefix,float amount,Vector3 normal)
+    // The safe forearm grip has the four curled fingers enclosed and the thumbs
+    // side-by-side pointing away from the body, not crossed over one another.
+    void AlignPlatformThumb(string suffix,float side,Quaternion frame,float amount)
+    {
+        Transform a=map["thumb.01."+suffix],b=map["thumb.02."+suffix],c=map["thumb.03."+suffix];
+        Vector3 desired=frame*(side>0?new Vector3(.30f,.36f,.88f):new Vector3(.44f,.74f,.51f)).normalized;
+        a.rotation=Quaternion.Slerp(a.rotation,Quaternion.FromToRotation(b.position-a.position,desired)*a.rotation,amount);
+        Vector3 next=frame*(side>0?new Vector3(.14f,-.10f,1):new Vector3(.10f,-.04f,.99f)).normalized;
+        b.rotation=Quaternion.Slerp(b.rotation,Quaternion.FromToRotation(c.position-b.position,next)*b.rotation,amount);
+    }
+    void Curl(string suffix,string prefix,float amount,Vector3 normal,float platformGrip=0)
     {
         if(amount<=.001f)return;amount=Mathf.Clamp01(amount);
         for(int i=1;i<=3;i++)
@@ -87,7 +106,9 @@ public sealed class VolleyballHandRig : MonoBehaviour
             Vector3 direction=b.up;
             if(i<3 && map.TryGetValue(prefix+(i+1).ToString("00")+"."+suffix,out var next))direction=(next.position-b.position).normalized;
             Vector3 hinge=Vector3.Cross(direction,normal);if(hinge.sqrMagnitude<.0001f)continue;
-            float degrees=(i==1?52f:(i==2?68f:43f))*amount;
+            float ordinary=i==1?52f:(i==2?68f:43f);
+            float closed=suffix=="R"?(i==1?79f:i==2?97f:64f):(i==1?70f:i==2?92f:60f);
+            float degrees=Mathf.Lerp(ordinary,closed,platformGrip)*amount;
             b.rotation=Quaternion.AngleAxis(degrees,hinge.normalized)*b.rotation;
         }
     }
@@ -107,6 +128,10 @@ public sealed class VolleyballHandRig : MonoBehaviour
     public float MeasurePalmSkinOffset(string side)
     {
         GetPalmFrame(side,out Vector3 center,out Vector3 normal);
+        return MeasureSkinOffset(center,normal);
+    }
+    public float MeasureSkinOffset(Vector3 center,Vector3 normal)
+    {
         Mesh mesh=new Mesh();
         try {
             skin.BakeMesh(mesh);
@@ -127,7 +152,7 @@ public sealed class VolleyballHandRig : MonoBehaviour
                 float w=Vector3.Dot(direction,k)*inv;if(w<0||u+w>1)continue;
                 float d=Vector3.Dot(e2,k)*inv;if(d>=0&&d<best)best=d;
             }
-            if(float.IsInfinity(best)||best>.09f)throw new InvalidOperationException("Palm skin surface not found: "+side);
+            if(float.IsInfinity(best)||best>.09f)throw new InvalidOperationException("Skin surface not found");
             return .065f-best;
         } finally { Destroy(mesh); }
     }
