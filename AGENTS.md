@@ -1,7 +1,8 @@
-# Volleyball Trainer
-- Work only in vitvolny26-art/volleyball-trainer. Do not use GO IRL infrastructure, credentials or deployment workflows.
-- Verify the remote and current branch. Start from origin/main on a dedicated feature, fix or docs branch. Keep changes scoped and avoid duplicate work.
-- Run npm ci, npm test and git diff --check. Run a port 3000 HTTP smoke check without a camera. Unit tests exercise the ball physics module; don't claim that they verify cameras, pose tracking or projector hardware.
-- Push the task branch and open a PR to main. Report the PR link, exact head SHA, CI and remaining gaps. No direct push to main, no force-push, no merge without owner approval and passing CI for that head, no deploy without separate approval.
-- Never commit secrets, recordings or local runtime files. If a GitHub write returns 403, report the actual operation; use an authorized Codex environment or the repository Codespace, not credentials in chat.
-- Use the published GitHub branch as the handoff between chats. Never treat a temporary checkout as the source of truth. If direct Git push is unavailable, use the authorized GitHub connector for the scoped change and verify the remote SHA; never disable TLS certificate verification.
+# Volleyball Trainer — authoritative Unity project
+- This repository now contains the Unity project. The default branch main is the source of truth. The legacy JS prototype exists only in Git history and old branches; do not extend it.
+- Unity version: 6000.7.1f1. Open project root (Assets, Packages, ProjectSettings) in Unity Hub. On VitSolo's Windows PC, the existing checkout is C:\Users\lenovo\VolleyballTrainerUnity.
+- Never mix with GO IRL or its source/deployment. Use a feature branch from fresh main for each task (BALL002, COURT, HANDS, TRAINING), small commits, PR, merge after relevant verification. Do not overwrite another agent's work.
+- BALL002 is already partially implemented: Assets/Scripts/VolleyballTraining.cs contains LessonFlight and LessonNetPath for ballistic flight, swept sphere/net contact, damped rebounds, and landing. Continue from this C# implementation; do not restart with JavaScript. Integrate aerodynamic drag, spin/Magnus, float, and contacts one bounded step at a time; preserve lesson controls and scoring.
+- Use Unity Editor to compile and run real tests. Existing AgentScripts/Training001Test.cs and Net002Test.cs test in Play Mode via Unity CLI. Do not claim NUnit or real engine tests until executed. Inspect actual source and README before work. GitHub structural CI does not replace Unity runtime QA.
+- Never commit Library, Temp, Logs, UserSettings, build artifacts, credentials, or personal data. Commit Unity .meta files with their assets. Keep Windows/WebGL platform overrides separate. Distribute complete Windows or WebGL builds separately; no automatic Vercel deployments of Unity source. WebGL output must be hosted with correct WASM MIME and compression headers.
+- Document changed files, actual test evidence, commit SHA, and remaining limitations in README.
