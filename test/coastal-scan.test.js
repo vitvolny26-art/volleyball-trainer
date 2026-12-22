@@ -47,3 +47,15 @@ test('distant horizon remains anchored to world coordinates, outside the playing
  const g=horizonMesh();assert.ok(g.indices.length>0);
  for(let i=0;i<g.p.length;i+=3)assert.ok(Math.abs(Math.hypot(g.p[i],g.p[i+2])-HORIZON.radius)<1e-7);
 });
+
+test('reference material refinement embeds a 2048 × 4096 hillside texture and textured planter meshes',()=>{
+ const root=new URL('../public/court/models/',import.meta.url),meta=JSON.parse(readFileSync(new URL('modern-villa-garden-source.json',root),'utf8')),b=readFileSync(new URL('modern-villa-garden.glb',root));
+ const len=b.readUInt32LE(12),j=JSON.parse(b.toString('utf8',20,20+len));
+ const material=name=>j.materials.find(m=>m.name===name);
+ const rawTexture=m=>{const tex=j.textures[m.pbrMetallicRoughness.baseColorTexture.index],image=j.images[tex.extensions.EXT_texture_webp.source],view=j.bufferViews[image.bufferView],offset=28+len+(view.byteOffset??0);return b.subarray(offset,offset+view.byteLength);};
+ const hill=rawTexture(material('Hillside grass and rock atlas'));
+ assert.equal(hill.toString('ascii',8,16),'WEBPVP8 ');assert.equal(hill.readUInt16LE(26)&0x3fff,2048);assert.equal(hill.readUInt16LE(28)&0x3fff,4096);
+ assert.deepEqual(meta.material_refinement.hill_texture_px,[2048,4096]);
+ for(const name of ['Villa sculptural garden foliage','Villa coastal shrubs']){const m=material(name);assert.ok(rawTexture(m).length>1000);for(const mesh of j.meshes)for(const p of mesh.primitives)if(j.materials[p.material]===m)assert.ok(Number.isInteger(p.attributes.TEXCOORD_0));}
+ assert.equal(meta.material_refinement.total_triangles,meta.triangles);
+});
