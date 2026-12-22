@@ -81,7 +81,7 @@ namespace VolleyballTrainer.Attack
             if (Clock < .85f)
             {
                 Phase = AttackPhase.AutoPosition;
-                MoveVirtualPlayer();
+                MoveVirtualPlayer(Mathf.Max(0f, deltaTime));
                 return;
             }
 
@@ -120,7 +120,7 @@ namespace VolleyballTrainer.Attack
         public Vector3 LastHandPosition { get; private set; }
         public Vector3 LastHandVelocity { get; private set; }
 
-        void MoveVirtualPlayer()
+        void MoveVirtualPlayer(float deltaTime)
         {
             if (!config.automaticPositioning)
                 return;
@@ -135,7 +135,7 @@ namespace VolleyballTrainer.Attack
             VirtualPlayerPosition = Vector3.MoveTowards(
                 VirtualPlayerPosition,
                 desired,
-                4.0f * Time.deltaTime);
+                4.0f * deltaTime);
         }
     }
 }
