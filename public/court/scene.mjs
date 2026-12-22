@@ -10,6 +10,7 @@ import {SKY_FILE} from './sky-material.mjs';
 import {SEA,SEA_VERTEX,SEA_FRAGMENT,seaMayBeVisible} from './sea-material.mjs';
 import {mountTraining} from './training-controls.mjs';
 import {netDetails,NET_MATERIALS,fabricPixels} from './net-detail.mjs';
+import {RESORT,RESORT_VERTEX,RESORT_FRAGMENT} from './resort-landscape.mjs';
 let canvas=document.querySelector('canvas');
 const status=document.querySelector('#status');
 let renderer=null,software=null;
@@ -52,6 +53,15 @@ if(renderer){
     }`});
   previous.dispose();seaSky=tex;if(seaMaterial)seaMaterial.uniforms.seaSky.value=tex;skyTex.dispose();canvas.dataset.skyMaterial='photo-webgl';
  },undefined,()=>{canvas.dataset.skyMaterial='gradient-fallback';});
+}
+const resortAsset=new URL('./court/textures/'+RESORT.file,document.baseURI).href;
+if(renderer){
+ new T.TextureLoader().load(resortAsset,tex=>{
+  tex.colorSpace=T.SRGBColorSpace;tex.magFilter=T.LinearFilter;tex.minFilter=T.LinearMipmapLinearFilter;tex.anisotropy=Math.min(8,renderer.capabilities.getMaxAnisotropy());tex.needsUpdate=true;
+  const mesh=new T.Mesh(new T.PlaneGeometry(RESORT.right-RESORT.left,RESORT.top-RESORT.bottom),new T.ShaderMaterial({uniforms:{panorama:{value:tex}},vertexShader:RESORT_VERTEX,fragmentShader:RESORT_FRAGMENT,transparent:true,side:T.DoubleSide,depthWrite:true,fog:false,toneMapped:false}));
+  mesh.position.set((RESORT.left+RESORT.right)/2,(RESORT.bottom+RESORT.top)/2,-RESORT.depth);
+  scene.add(mesh);canvas.dataset.resortMaterial='photo-world-webgl';
+ },undefined,()=>{canvas.dataset.resortMaterial='unavailable';});
 }
 scene.add(new T.HemisphereLight('#e5f4ff','#ad977a',1.7));
 const sun=new T.DirectionalLight('#fff5de',2.25);sun.position.set(-10,20,-12);sun.castShadow=true;sun.shadow.mapSize.set(2048,2048);sun.shadow.bias=-.00015;sun.shadow.normalBias=.018;Object.assign(sun.shadow.camera,{left:-16,right:16,top:18,bottom:-18,near:1,far:55});scene.add(sun);
@@ -188,6 +198,8 @@ new ResizeObserver(resize).observe(canvas);
 rebuild('men');reset('overview');resize();
 if(software){
  loadSoftwareSand();
+ const resort=new Image();resort.onload=()=>{try{software.setResortImage(resort);canvas.dataset.resortMaterial='photo-world-cpu';drawSoftware();}catch{canvas.dataset.resortMaterial='unavailable';}};
+ resort.onerror=()=>{canvas.dataset.resortMaterial='unavailable';};resort.src=resortAsset;
  const photo=new Image();photo.onload=()=>{try{software.setSkyImage(photo);canvas.dataset.skyMaterial='photo-cpu';drawSoftware();}catch{canvas.dataset.skyMaterial='gradient-fallback';}};
  photo.onerror=()=>{canvas.dataset.skyMaterial='gradient-fallback';};photo.src=skyAsset;
 }
