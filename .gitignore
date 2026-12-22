@@ -5,3 +5,5 @@ generated_images/
 *.zip
 *.bundle
 public/court/scene.bundle.js
+
+public/unity-webgl/

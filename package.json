@@ -5,9 +5,10 @@
   "scripts": {
     "start": "node server.js",
     "test": "node --test test/*.test.js",
-    "build": "npm run build:court",
+    "build": "npm run build:court && npm run build:webgl",
     "build:court": "node scripts/build-training-court.mjs",
-    "prestart": "npm run build:court"
+    "prestart": "npm run build",
+    "build:webgl": "node scripts/build-unity-webgl.mjs"
   },
   "dependencies": {
     "express": "^4.21.2",
