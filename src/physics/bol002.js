@@ -15,6 +15,8 @@ const add = (a,b) => vec(a.x+b.x,a.y+b.y,a.z+b.z);
 const scale = (a,s) => vec(a.x*s,a.y*s,a.z*s);
 const cross = (a,b) => vec(a.y*b.z-a.z*b.y,a.z*b.x-a.x*b.z,a.x*b.y-a.y*b.x);
 const length = a => Math.hypot(a.x,a.y,a.z);
+const normalize = a => { const n=length(a)||1; return scale(a,1/n); };
+const dot = (a,b) => a.x*b.x+a.y*b.y+a.z*b.z;
 
 export function dragCoefficient(speed, ball=BALL) {
   if(!finite(speed)||speed<0) throw new RangeError('Invalid speed');
@@ -52,4 +54,25 @@ export function stepBall(state,dt,params={}) {
 
 export function createBall(overrides={}) {
   return {position:vec(0,2,0),velocity:vec(),angularVelocity:vec(),time:0,...overrides};
+}
+
+// Swept contact against a moving cylindrical forearm platform. The platform
+// velocity is used as the contact-surface velocity exactly once.
+export function collideBallWithPlatform(state, platform, dt, options={}) {
+  if(!state||!platform||!finite(dt)||dt<=0)throw new RangeError('Invalid contact state');
+  const normal=normalize(platform.normal??vec(0,1,0));
+  const center=platform.position??vec();
+  const radius=(platform.radius??.16)+BALL.radius;
+  const relativeVelocity=add(state.velocity,scale(platform.velocity??vec(),-1));
+  const startOffset=add(state.position,scale(center,-1));
+  const endOffset=add(add(state.position,scale(state.velocity,dt)),scale(add(center,scale(platform.velocity??vec(),dt)),-1));
+  const nearStart=length(startOffset)<=radius;
+  const nearEnd=length(endOffset)<=radius;
+  const approaching=dot(relativeVelocity,normal)<0;
+  if(!approaching||(!nearStart&&!nearEnd))return {hit:false,state};
+  const restitution=options.restitution??.28;
+  const surfaceVelocity=platform.velocity??vec();
+  const normalRelative=dot(add(state.velocity,scale(surfaceVelocity,-1)),normal);
+  const resolvedRelative=add(add(state.velocity,scale(surfaceVelocity,-1)),scale(normal,-(1+restitution)*normalRelative));
+  return {hit:true,state:{...state,position:add(center,scale(normal,radius)),velocity:add(resolvedRelative,surfaceVelocity),time:state.time??0}};
 }
