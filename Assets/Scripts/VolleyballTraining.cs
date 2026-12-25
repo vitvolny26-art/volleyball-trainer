@@ -2,6 +2,8 @@ using System;
 using UnityEngine;
 using UnityEngine.InputSystem;
 using G=VolleyballGesturePreview.Gesture;
+using VolleyballTrainer.Attack;
+using VolleyballTrainer.Technique;
 
 public sealed class LessonScore
 {
@@ -196,7 +198,16 @@ public sealed class VolleyballTraining : MonoBehaviour
     public float ActualRelease=>releaseAt;
     public bool TrainingActive=>State!=Round.Menu;
     float clock,feedback,pressTime,heldTime,handsRaisedAt,releaseAt,contactAt,cue,receiverStart,receiverEnd,windup,window;
-    bool pressed,charging,handsReady,validContact,plannedSuccess;
+    bool pressed,charging,handsReady,validContact,plannedSuccess,waitingForNextAction;
+    TechniqueEvaluation lastTechniqueEvaluation;
+    bool hasTechniqueEvaluation;
+    readonly VolleyballTrainer.Technique.TechniqueSessionStats techniqueStats = new VolleyballTrainer.Technique.TechniqueSessionStats();
+    readonly VolleyballTrainer.Technique.TechniqueSessionStats setTechniqueStats = new VolleyballTrainer.Technique.TechniqueSessionStats();
+    readonly VolleyballTrainer.Technique.TechniqueSessionStats attackTechniqueStats = new VolleyballTrainer.Technique.TechniqueSessionStats();
+    Attack001Lesson attackLesson;
+    string techniqueSummary;
+    public string FinalReport=>State==Round.Completed?techniqueSummary:null;
+    public int TechniqueObservationCount=>techniqueStats.Count+setTechniqueStats.Count+attackTechniqueStats.Count;
     int attempts;
     Vector3 earlyAim,actualContact,impactBall,flightEnd,tossStart,opponentStrike;
     LessonFlight incoming,flight;
@@ -223,10 +234,13 @@ public sealed class VolleyballTraining : MonoBehaviour
     public static float ChargePower(float seconds)=>Mathf.Clamp01(seconds/.40f);
     public static bool AccurateTiming(float down,float ideal,int level)=>Mathf.Abs(down-ideal)<=TimingWindow(level);
     public void StartLesson(G lesson,int level){
-        preview.StopPreview();Lesson=lesson;Difficulty=Mathf.Clamp(level,1,3);Score.Reset();attempts=0;State=Round.Ready;
+        preview.StopPreview();
+        techniqueStats.Reset();setTechniqueStats.Reset();attackTechniqueStats.Reset();
+        hasTechniqueEvaluation=false;lastTechniqueEvaluation=default;techniqueSummary=null;waitingForNextAction=false;
+        if(lesson==G.Attack) attackLesson=new Attack001Lesson(AttackLessonConfig.Default);Lesson=lesson;Difficulty=Mathf.Clamp(level,1,3);Score.Reset();attempts=0;State=Round.Ready;
         player.LessonActive=true;player.LessonUiCursor=false;player.SetLessonStation(player.FarSide,lesson==G.Serve?9.0f:5.7f);
         if(Application.platform!=RuntimePlatform.WebGLPlayer){Cursor.lockState=CursorLockMode.Locked;Cursor.visible=false;}
-        if(opponent)opponent.Show(lesson==G.Bump,player.FarSide);
+        if(opponent)opponent.Show(lesson==G.Bump||lesson==G.Attack,player.FarSide);
         PrepareRound();
     }
     public void ExitLesson(){
@@ -237,7 +251,7 @@ public sealed class VolleyballTraining : MonoBehaviour
     void PrepareRound(){
         float sign=Sign;float targetX=Difficulty==1?0:RandomRange(-2.2f,2.2f);
         if(Lesson==G.Serve)Target=new Vector3(targetX,.107f,sign*(Difficulty==1?4.6f:RandomRange(2.6f,6.6f)));
-        else Target=new Vector3(targetX,2.45f,-sign*(Difficulty==1?1.9f:RandomRange(.8f,2.9f)));
+        else Target=new Vector3(targetX,Lesson==G.Attack?2.95f:2.45f,-sign*(Difficulty==1?1.9f:RandomRange(.8f,2.9f)));
         if(Lesson==G.Serve)IncomingStation=player.transform.position;
         else{
             Vector3 baseStation=player.transform.position;
@@ -256,8 +270,8 @@ public sealed class VolleyballTraining : MonoBehaviour
                 IncomingStation=new Vector3(goal.x,.02f,goal.z);
             }
         }
-        State=Round.Ready;clock=0;feedback=0;pressed=charging=false;handsReady=Lesson!=G.Bump;Power=0;
-        Message=Lesson==G.Serve?"ЛКМ — подбросить мяч":"Встань в зелёную зону. ЛКМ / ПКМ в момент контакта";
+        State=Round.Ready;clock=0;feedback=0;waitingForNextAction=false;pressed=charging=false;handsReady=Lesson!=G.Bump;Power=0;
+        Message=Lesson==G.Serve?"ЛКМ — подбросить мяч":Lesson==G.Attack?"Атака: экспериментальный режим без подключенного прыжка":"Встань в зелёную зону. ЛКМ / ПКМ в момент контакта";
         UpdateMarkers();
     }
     void Update(){
@@ -266,6 +280,7 @@ public sealed class VolleyballTraining : MonoBehaviour
         if(k.digit1Key.wasPressedThisFrame||k.numpad1Key.wasPressedThisFrame){chosen=G.Serve;choose=true;}
         if(k.digit2Key.wasPressedThisFrame||k.numpad2Key.wasPressedThisFrame){chosen=G.Set;choose=true;}
         if(k.digit3Key.wasPressedThisFrame||k.numpad3Key.wasPressedThisFrame){chosen=G.Bump;choose=true;}
+        if(k.digit4Key.wasPressedThisFrame||k.numpad4Key.wasPressedThisFrame){chosen=G.Attack;choose=true;}
         if(choose){
             if(k.leftShiftKey.isPressed||k.rightShiftKey.isPressed){ExitLesson();preview.Play(chosen);}
             else StartLesson(chosen,Difficulty);
@@ -288,8 +303,8 @@ public sealed class VolleyballTraining : MonoBehaviour
         }
         if(State==Round.Approach){
             if(Lesson==G.Bump&&left)RaisePlatform();
-            if(Lesson==G.Set?left:right)RegisterPress();
-            if(Lesson==G.Set?leftUp:rightUp)RegisterRelease();
+            if(Lesson==G.Set||Lesson==G.Attack?left:right)RegisterPress();
+            if(Lesson==G.Set||Lesson==G.Attack?leftUp:rightUp)RegisterRelease();
         }
         if(State==Round.Completed&&(k.enterKey.wasPressedThisFrame||k.numpadEnterKey.wasPressedThisFrame))StartLesson(Lesson,Difficulty);
     }
@@ -306,11 +321,27 @@ public sealed class VolleyballTraining : MonoBehaviour
     }
     void StepFeedback(float dt){
         feedback+=dt;
+        if(waitingForNextAction)return;
         if(feedback>1.10f){
             preview.StopPreview();preview.HideTrainingBall();
-            if(Score.Finished){State=Round.Completed;SetMarkerVisible(false);Message=Score.Won?"УРОК ПРОЙДЕН":"УРОК НЕ ПРОЙДЕН";}
-            else PrepareRound();
+            if(Score.Finished)CompleteLesson();
+            else waitingForNextAction=true;
         }
+    }
+    void CompleteLesson(){
+        if(State!=Round.Feedback||!Score.Finished)return;
+        waitingForNextAction=false;State=Round.Completed;SetMarkerVisible(false);
+        string lessonName=Lesson==G.Serve?"Подача":Lesson==G.Set?"Верхний пас":Lesson==G.Bump?"Приём":"Атака (прототип)";
+        techniqueSummary=lessonName+"\nУспехи: "+Score.Good+" · Ошибки: "+Score.Bad+"\nТехника по камере не измерялась.";
+        Message=Score.Won?"УРОК ПРОЙДЕН":"УРОК НЕ ПРОЙДЕН";
+    }
+    public void NextAction(){
+        if(State==Round.Feedback&&waitingForNextAction){
+            waitingForNextAction=false;
+            PrepareRound();
+            return;
+        }
+        if(State==Round.Completed)StartLesson(Lesson,Difficulty);
     }
     public void BeginAttempt(){
         if(State!=Round.Ready||Score.Finished)return;
@@ -382,6 +413,30 @@ public sealed class VolleyballTraining : MonoBehaviour
         bool positioned=Lesson==G.Serve?Mathf.Abs(player.transform.position.x)<=4.0f&&Sign*player.transform.position.z<=-8f:
             Vector3.Distance(preview.TrainingContact,actualContact)<=PositionTolerance(Difficulty);
         validContact=inTime&&positioned&&handsReady&&(Lesson!=G.Bump||contactAt-handsRaisedAt>=.20f);
+        hasTechniqueEvaluation=false;
+        if(Lesson==G.Bump||Lesson==G.Set||Lesson==G.Attack){
+            var contactEvent=new VolleyballTrainer.Technique.TechniqueContactEvent{
+                action=Lesson==G.Bump?VolleyballTrainer.Technique.TechniqueAction.ForearmPass:Lesson==G.Set?VolleyballTrainer.Technique.TechniqueAction.OverheadSet:VolleyballTrainer.Technique.TechniqueAction.Attack,
+                timestamp=Time.timeAsDouble,
+                ballPosition=preview.TrainingContact,
+                ballVelocity=Vector3.zero,
+                handPosition=preview.TrainingContact,
+                handVelocity=eyes.forward*Mathf.Lerp(.25f,2.5f,Power),
+                handNormal=Vector3.up,
+                contactHeight=preview.TrainingContact.y,
+                timingErrorSeconds=TimingError,
+                squatDepth=0f,
+                confidence=0f, // No live tracking: never report simulated data as measured technique.
+                contactDetected=validContact,
+                contactOnForearms=Lesson==G.Bump&&handsReady
+            };
+            lastTechniqueEvaluation=Lesson==G.Bump
+                ?VolleyballTrainer.Technique.TechniqueContactEvaluator.EvaluateForearmPass(contactEvent)
+                :Lesson==G.Set?VolleyballTrainer.Technique.TechniqueContactEvaluator.EvaluateOverheadSet(contactEvent):VolleyballTrainer.Technique.TechniqueContactEvaluator.EvaluateAttack(contactEvent);
+            if(Lesson==G.Bump)techniqueStats.Record(lastTechniqueEvaluation);
+            else if(Lesson==G.Set)setTechniqueStats.Record(lastTechniqueEvaluation); else attackTechniqueStats.Record(lastTechniqueEvaluation);
+            hasTechniqueEvaluation=true;
+        }
         // Hold duration alters launch velocity; gaze determines yaw and elevation.
         Vector3 dir=Vector3.ProjectOnPlane(eyes.forward,Vector3.up).normalized;if(dir.sqrMagnitude<.01f)dir=player.transform.forward;
         if(validContact){
@@ -415,6 +470,9 @@ public sealed class VolleyballTraining : MonoBehaviour
         plannedSuccess=validContact&&(!netPath.HitMesh||Lesson!=G.Serve&&netPath.Contacts[0].time>resultTime)&&side&&Mathf.Abs(flightEnd.x)<=4f&&zone&&(Lesson==G.Serve?netPath.CrossedAboveNet(Sign):flightEnd.y>2.3f);
         if(netPath.HitNet)Message=plannedSuccess?"Касание сетки — мяч в цели!":netPath.HitMesh?"Отскок от сетки":"Касание края сетки";
         else if(validContact)Message=plannedSuccess?"Точно в цель!":!side||Mathf.Abs(flightEnd.x)>4f?"Аут / неверная сторона":"Мимо целевой зоны";
+        if((Lesson==G.Bump||Lesson==G.Set)&&hasTechniqueEvaluation&&lastTechniqueEvaluation.Feedback.IsEvaluable&&
+            lastTechniqueEvaluation.Feedback.PrimaryError!=VolleyballTrainer.Technique.TechniqueError.None)
+            Message += " · " + lastTechniqueEvaluation.Feedback.Message;
         flightClock=0;State=Round.Flight;
     }
     LessonFlight MakeHitFlight(Vector3 origin,Vector3 direction,float power){
@@ -468,12 +526,51 @@ public sealed class VolleyballTraining : MonoBehaviour
         string body;
         if(Lesson==G.Serve)body="СТРЕЛКИ / WASD — выбери место за линией.\nМЫШЬ — наведи взгляд на целевую зону.\nЛКМ — подбросить мяч.\nПКМ — нажми в зелёный момент «СЕЙЧАС».\nУдерживай ПКМ: чем дольше, тем сильнее удар. Отпусти до контакта.";
         else if(Lesson==G.Set)body="СТРЕЛКИ / WASD — выйди в зелёную зону.\nМЫШЬ — повернись, куда надо отдать пас.\nМяч подаётся автоматически.\nЛКМ — нажми в момент «СЕЙЧАС».\nДержи ЛКМ для силы, отпусти до выпуска.";
+        else if(Lesson==G.Attack)body="Атака: экспериментальный режим.\nВиртуальный прыжок и камера ещё не подключены.\nЭтот режим не оценивает реальную технику.";
         else body="СТРЕЛКИ / WASD — выйди к мячу.\nМЫШЬ — наведи взгляд туда, куда отбить.\nЛКМ — заранее выставь руки.\nПКМ — нажми в момент «СЕЙЧАС».\nДлительность ПКМ задаёт силу приёма.";
         GUI.Label(new Rect(x+12,88,panelWidth-24,145),body,helpText);
         string tier=Difficulty==1?"1: мяч прямо на тебя, медленно":Difficulty==2?"2: один шаг, быстрее":"3: несколько шагов, точный тайминг";
         if(Lesson==G.Serve)tier=Difficulty==1?"1: большая цель, мягкий тайминг":Difficulty==2?"2: меньше цель, точнее удар":"3: малая цель, строгий тайминг";
         GUI.Label(new Rect(x+12,235,panelWidth-24,31),tier,helpText);
         GUI.Label(new Rect(x+12,278,panelWidth-24,22),"H — скрыть · Tab — освободить курсор",small);
+    }
+    void DrawTechniqueSummary(float top)
+    {
+        if(string.IsNullOrEmpty(techniqueSummary))return;
+        float panelWidth=335f;
+        GUI.Box(new Rect(16,top,panelWidth,148),"");
+        GUI.Label(new Rect(27,top+6,panelWidth-22,22),"ИТОГ УРОКА",title);
+        GUI.Label(new Rect(27,top+33,panelWidth-22,108),techniqueSummary,helpText);
+    }
+
+    void DrawTechniqueFeedback(float top)
+    {
+        float panelWidth=335f;
+        GUI.Box(new Rect(16,top,panelWidth,166),"");
+        GUI.Label(new Rect(27,top+6,panelWidth-22,22),"ТЕХНИКА",title);
+        var contact=lastTechniqueEvaluation.Contact;
+        var feedback=lastTechniqueEvaluation.Feedback;
+        if(contact.confidence<=0f){
+            GUI.Label(new Rect(27,top+31,panelWidth-22,70),"Камера не подключена. Оценка техники недоступна.",helpText);
+            return;
+        }
+        string metrics=string.Format(
+            "Timing: {0:+0.000;-0.000;0.000} s   Высота: {1:0.00} м\nСкорость руки: {2:0.00} м/с   Присед: {3:0.00} м",
+            contact.timingErrorSeconds,
+            contact.contactHeight,
+            contact.handVelocity.magnitude,
+            contact.squatDepth);
+        GUI.Label(new Rect(27,top+31,panelWidth-22,40),metrics,small);
+        if(!feedback.IsEvaluable){
+            GUI.Label(new Rect(27,top+75,panelWidth-22,22),"Оценка: недостаточно данных",label);
+            GUI.Label(new Rect(27,top+101,panelWidth-22,52),feedback.Message,helpText);
+            return;
+        }
+        string status=feedback.PrimaryError==VolleyballTrainer.Technique.TechniqueError.None
+            ?"✓ Техника выглядит корректно"
+            :"Ошибка: "+feedback.Message;
+        GUI.Label(new Rect(27,top+75,panelWidth-22,24),status,label);
+        GUI.Label(new Rect(27,top+101,panelWidth-22,52),"Исправление: "+feedback.Correction,helpText);
     }
     void OnGUI(){
         if(title==null){title=new GUIStyle(GUI.skin.label){fontSize=22,fontStyle=FontStyle.Bold};title.normal.textColor=Color.white;label=new GUIStyle(GUI.skin.label){fontSize=14};label.normal.textColor=Color.white;large=new GUIStyle(GUI.skin.label){fontSize=32,fontStyle=FontStyle.Bold};large.normal.textColor=Color.white;small=new GUIStyle(GUI.skin.label){fontSize=12};small.normal.textColor=Color.white;helpText=new GUIStyle(GUI.skin.label){fontSize=14,wordWrap=true};helpText.normal.textColor=Color.white;helpButton=new GUIStyle(GUI.skin.button);Font f=Resources.Load<Font>("Fonts/NotoSans-Regular");if(f!=null){title.font=label.font=large.font=small.font=helpText.font=helpButton.font=f;}}
@@ -486,7 +583,7 @@ public sealed class VolleyballTraining : MonoBehaviour
             GUI.Label(new Rect(27,bottom-57,width,22),"Стрелки/WASD — движение · мышь — взгляд",small);
         }else{
             float y=bottom-168;GUI.Box(new Rect(16,y,width,152),"");
-            string lesson=Lesson==G.Serve?"ПОДАЧА":Lesson==G.Set?"ВЕРХНИЙ ПАС":"ПРИЁМ ПОДАЧИ";
+            string lesson=Lesson==G.Serve?"ПОДАЧА":Lesson==G.Set?"ВЕРХНИЙ ПАС":Lesson==G.Attack?"АТАКА — ПРОТОТИП":"ПРИЁМ ПОДАЧИ";
             GUI.Label(new Rect(27,y+4,290,27),lesson+" · "+Difficulty+"/3",title);
             GUI.Label(new Rect(27,y+32,300,38),Score.Good+" : "+Score.Bad+"  / 15",large);
             string hint=Lesson==G.Serve?"ЛКМ подброс · ПКМ удар":Lesson==G.Set?"ЛКМ пас · удержание = сила":"ЛКМ руки · ПКМ приём";
@@ -496,7 +593,13 @@ public sealed class VolleyballTraining : MonoBehaviour
                 GUI.Label(new Rect(28,y+95,315,20),now+" · Сила "+Mathf.RoundToInt(Power*100)+"%",label);
                 GUI.Box(new Rect(28,y+117,293,8),"");Color c=GUI.color;GUI.color=new Color(.2f,.9f,.5f);GUI.DrawTexture(new Rect(29,y+118,291*Power,6),Texture2D.whiteTexture);GUI.color=c;
             }else GUI.Label(new Rect(28,y+95,320,23),Message,label);
-            GUI.Label(new Rect(28,y+130,320,20),"F1–F3 сложность · Esc выход · Enter повтор",small);
+            if((State==Round.Feedback&&waitingForNextAction||State==Round.Completed)&&GUI.Button(new Rect(28,y+120,220,30),
+                State==Round.Completed?"Повторить урок":"Следующее действие",helpButton))NextAction();
+            GUI.Label(new Rect(28,y+154,320,20),"F1–F3 сложность · Enter повтор",small);
+            if(State==Round.Completed&&!string.IsNullOrEmpty(techniqueSummary))
+                DrawTechniqueSummary(Mathf.Max(12,y-156));
+            else if((Lesson==G.Bump||Lesson==G.Set||Lesson==G.Attack)&&State==Round.Feedback&&hasTechniqueEvaluation)
+                DrawTechniqueFeedback(Mathf.Max(12,y-174));
         }
         if(TrainingActive)DrawHelp(scale);
         if(TrainingActive){GUI.color=Color.white;float cx=Screen.width/scale*.5f,cy=Screen.height/scale*.5f;GUI.DrawTexture(new Rect(cx-6,cy,12,1),Texture2D.whiteTexture);GUI.DrawTexture(new Rect(cx,cy-6,1,12),Texture2D.whiteTexture);}
