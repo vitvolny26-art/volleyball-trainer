@@ -116,3 +116,21 @@ Initial WebGL build succeeded at 29,158,819 bytes (Brotli; 21,153,619 data and 7
 
 Unity WebGL build `build_e05b854beb11` succeeded with zero warnings/errors; total 29,404,984 bytes, data.br 21,390,791 and wasm.br 7,897,577 bytes. Local HTTP 200, Brotli and application/wasm headers verified. Brave rendered court, hands, Cyrillic HUD, and selected serve lesson (1). The browser handled a focus-related pointer-lock rejection as a warning; no fatal JS dialog. Physical pointer capture and uninterrupted gameplay still need a foreground browser check: Windows firewall consent for the local Node server obscured the desktop. Do not grant a firewall exception; the service is on loopback. Packaged preview available on the owner's desktop. Keep the PR draft until the foreground pointer lock and lesson control pass. Not deployed publicly.
 Foreground browser QA: Windows firewall dialog dismissed, Brave displayed native pointer capture notification and Escape released the cursor. In the actual WebGL canvas, key 1 selected the serve lesson, LMB tossed the visible ball, and a missed strike advanced the score from 0:0 to 0:1. Cyrillic HUD and controls displayed correctly; no new console errors or fatal dialog. This is a browser input smoke test, not a complete manual playthrough; the three-lesson and 15-point native regression is documented above. Public deployment remains separate.
+
+## CAMERA001 / ATTACK001 repair (2026-12-25)
+
+PR #44: repair the missing argument in the attack state machine, missing
+Technique namespace import and missing round-state field. Movement uses elapsed
+phase time, a bounded offset, and clears the previous strike on restart.
+Every new/repeated lesson resets all technique observations and the previous
+report. A single final report is produced at 15 wins OR 15 losses after the
+round feedback; 14:14 is not a terminal score. The report is placed above the
+bottom panel. Mouse-based simulation does not claim camera-measured hand/body
+technique; ATTACK001 remains a prototype, without scene jump wiring or a real
+camera. No changes to the deployed WebGL artifact in this source patch.
+
+Regression coverage: Camera001RegressionTest (Unity EditMode), Attack001LessonTest
+and Training001Test.Verify (native Play Mode, updated for next-action and
+repeat isolation). Actual Unity compilation, test execution, WebGL build and
+public smoke test are required before release; the GitHub source-integrity
+workflow is not an engine test. No engine QA claimed by this patch alone.

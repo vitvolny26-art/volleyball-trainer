@@ -50,6 +50,7 @@ namespace VolleyballTrainer.Attack
             Phase == AttackPhase.ContactWindow;
 
         readonly AttackLessonConfig config;
+        Vector3 startPosition;
 
         public Attack001Lesson(AttackLessonConfig config)
         {
@@ -59,6 +60,9 @@ namespace VolleyballTrainer.Attack
         public void Start(Vector3 playerPosition, Vector3 predictedContact)
         {
             Clock = 0f;
+            LastHandPosition = Vector3.zero;
+            LastHandVelocity = Vector3.zero;
+            startPosition = playerPosition;
             VirtualPlayerPosition = playerPosition;
             PredictedContactPoint = predictedContact;
             ContactTime = .85f + config.jumpDuration;
@@ -70,7 +74,10 @@ namespace VolleyballTrainer.Attack
             if (Phase == AttackPhase.Ready || Phase == AttackPhase.Result)
                 return;
 
+            float before = Clock;
             Clock += Mathf.Max(0f, deltaTime);
+            float movingTime = Mathf.Max(0f, Mathf.Min(Clock, ContactTime) - Mathf.Max(before, .55f));
+            if (movingTime > 0f) MoveVirtualPlayer(movingTime);
 
             if (Clock < .55f)
             {
@@ -81,14 +88,12 @@ namespace VolleyballTrainer.Attack
             if (Clock < .85f)
             {
                 Phase = AttackPhase.AutoPosition;
-                MoveVirtualPlayer(Mathf.Max(0f, deltaTime));
                 return;
             }
 
             if (Clock < ContactTime)
             {
                 Phase = AttackPhase.VirtualJump;
-                MoveVirtualPlayer();
                 return;
             }
 
@@ -125,12 +130,9 @@ namespace VolleyballTrainer.Attack
             if (!config.automaticPositioning)
                 return;
 
-            var desired = new Vector3(
-                PredictedContactPoint.x,
-                VirtualPlayerPosition.y,
-                Mathf.Clamp(PredictedContactPoint.z,
-                    VirtualPlayerPosition.z - config.maxPlayerOffset,
-                    VirtualPlayerPosition.z + config.maxPlayerOffset));
+            var offset = PredictedContactPoint - startPosition;
+            offset.y = 0f;
+            var desired = startPosition + Vector3.ClampMagnitude(offset, Mathf.Max(0f, config.maxPlayerOffset));
 
             VirtualPlayerPosition = Vector3.MoveTowards(
                 VirtualPlayerPosition,

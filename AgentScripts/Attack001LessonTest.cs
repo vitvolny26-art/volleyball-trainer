@@ -33,6 +33,20 @@ public sealed class Attack001LessonTest
     }
 
     [Test]
+    public void LargeTickMatchesSmallTicksForHorizontalMovement()
+    {
+        var a = new Attack001Lesson(AttackLessonConfig.Default);
+        var b = new Attack001Lesson(AttackLessonConfig.Default);
+        var target = new Vector3(4f, 2.35f, 0f);
+        a.Start(Vector3.zero, target);
+        b.Start(Vector3.zero, target);
+        a.Tick(1.33f);
+        for (int i = 0; i < 133; i++) b.Tick(.01f);
+        Assert.AreEqual(a.VirtualPlayerPosition.x, b.VirtualPlayerPosition.x, .001f);
+        Assert.Greater(a.VirtualPlayerPosition.x, 0f);
+    }
+
+    [Test]
     public void StrikeIsAcceptedOnlyInsideContactWindow()
     {
         var lesson = new Attack001Lesson(AttackLessonConfig.Default);
@@ -47,5 +61,8 @@ public sealed class Attack001LessonTest
 
         Assert.AreEqual(.2f, lesson.LastHandPosition.x, .001f);
         Assert.AreEqual(4f, lesson.LastHandVelocity.z, .001f);
+        lesson.Start(Vector3.zero, Vector3.zero);
+        Assert.AreEqual(Vector3.zero, lesson.LastHandPosition);
+        Assert.AreEqual(Vector3.zero, lesson.LastHandVelocity);
     }
 }
