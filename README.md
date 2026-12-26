@@ -1,3 +1,5 @@
+> **Current delivery:** Unity source is maintained in `main`; `training` serves the verified Unity WebGL release through the independent Vercel trainer project. See [TRAINING-RELEASE.md](TRAINING-RELEASE.md) for source SHA, artifact and verification. The legacy JS description below is historical.
+
 # Домашний Volleyball Pose Trainer
 
 ## Схема
