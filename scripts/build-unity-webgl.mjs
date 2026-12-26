@@ -5,9 +5,9 @@ import { join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { execFileSync } from 'node:child_process';
 
-const zipName = 'Volleyball-Trainer-WebGL-fd9639f.zip';
-const expected = '6f2d0ed884a8a91882bc13af4e4a530781e3f9a5a3814306d537907e7cba9851';
-const url = `https://github.com/vitvolny26-art/volleyball-trainer/releases/download/webgl-fd9639f/${zipName}`;
+const zipName = 'Volleyball-Trainer-WebGL-423202e.zip';
+const expected = '4b560ccfe786d9ee06e51f905ad0bee88d2d357bf56c5328b85dc952e48d73d5';
+const url = `https://github.com/vitvolny26-art/volleyball-trainer/releases/download/webgl-423202e/${zipName}`;
 const root = fileURLToPath(new URL('../', import.meta.url));
 const temp = await mkdtemp(join(tmpdir(), 'volleyball-webgl-'));
 const zip = join(temp, zipName);
@@ -19,11 +19,17 @@ if (createHash('sha256').update(bytes).digest('hex') !== expected) throw new Err
 await writeFile(zip, bytes);
 if (process.platform === 'win32') execFileSync('tar.exe', ['-xf', zip, '-C', temp]);
 else execFileSync('unzip', ['-q', zip, '-d', temp]);
-const extracted = join(temp, 'Volleyball-Trainer-WebGL-fd9639f');
+const extracted = temp; // This immutable release archive has its files at the ZIP root.
 const output = join(root, 'public', 'unity-webgl');
 await mkdir(output, { recursive: true });
-for (const name of ['Build', 'TemplateData']) await cp(join(extracted, name), join(output, name), { recursive: true });
+await mkdir(join(output, 'Build'), { recursive: true });
+await cp(join(extracted, 'TemplateData'), join(output, 'TemplateData'), { recursive: true });
+const assetStem = 'Volleyball-Trainer-WebGL-423202e';
+// Version filenames at the serving boundary to keep immutable caching safe.
+for (const suffix of ['loader.js','data.br','framework.js.br','wasm.br']) {
+  await cp(join(extracted, 'Build', 'WebGLRelease.' + suffix), join(output, 'Build', assetStem + '.' + suffix));
+}
 const html = await readFile(join(extracted, 'index.html'), 'utf8');
-if (!html.includes('<head>') || !html.includes('Volleyball-Trainer-WebGL-fd9639f.wasm.br')) throw new Error('Unexpected Unity page');
-await writeFile(join(output, 'index.html'), html.replace('<head>', '<head>\n    <base href="/training/">\n    <meta name="trainer-build" content="fd9639f">'));
-console.log('Verified Unity WebGL release fd9639f; generated public/unity-webgl');
+if (!html.includes('<head>') || !html.includes('WebGLRelease.wasm.br')) throw new Error('Unexpected Unity page');
+await writeFile(join(output, 'index.html'), html.replaceAll('WebGLRelease.', assetStem + '.').replace('<head>', '<head>\n    <base href="/training/">\n    <meta name="trainer-build" content="423202e">'));
+console.log('Verified Unity WebGL release 423202e; generated public/unity-webgl');

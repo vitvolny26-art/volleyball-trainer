@@ -12,7 +12,8 @@
       "feature/court-resort-variation": false,
       "feature/court-volume-resort": false,
       "feature/court-photogrammetry": false,
-      "feature/unity-webgl-release-fd9639f": false
+      "feature/unity-webgl-release-fd9639f": false,
+      "feature/unity-webgl-release-423202e": false
     }
   },
   "buildCommand": "npm run build",
@@ -40,7 +41,7 @@
   ],
   "headers": [
     {
-      "source": "/training/Build/Volleyball-Trainer-WebGL-fd9639f.wasm.br",
+      "source": "/training/Build/Volleyball-Trainer-WebGL-423202e.wasm.br",
       "headers": [
         {
           "key": "Content-Type",
@@ -57,7 +58,7 @@
       ]
     },
     {
-      "source": "/training/Build/Volleyball-Trainer-WebGL-fd9639f.framework.js.br",
+      "source": "/training/Build/Volleyball-Trainer-WebGL-423202e.framework.js.br",
       "headers": [
         {
           "key": "Content-Type",
@@ -74,7 +75,7 @@
       ]
     },
     {
-      "source": "/training/Build/Volleyball-Trainer-WebGL-fd9639f.data.br",
+      "source": "/training/Build/Volleyball-Trainer-WebGL-423202e.data.br",
       "headers": [
         {
           "key": "Content-Type",
@@ -91,7 +92,7 @@
       ]
     },
     {
-      "source": "/unity-webgl/Build/Volleyball-Trainer-WebGL-fd9639f.wasm.br",
+      "source": "/unity-webgl/Build/Volleyball-Trainer-WebGL-423202e.wasm.br",
       "headers": [
         {
           "key": "Content-Type",
@@ -108,7 +109,7 @@
       ]
     },
     {
-      "source": "/unity-webgl/Build/Volleyball-Trainer-WebGL-fd9639f.framework.js.br",
+      "source": "/unity-webgl/Build/Volleyball-Trainer-WebGL-423202e.framework.js.br",
       "headers": [
         {
           "key": "Content-Type",
@@ -125,7 +126,7 @@
       ]
     },
     {
-      "source": "/unity-webgl/Build/Volleyball-Trainer-WebGL-fd9639f.data.br",
+      "source": "/unity-webgl/Build/Volleyball-Trainer-WebGL-423202e.data.br",
       "headers": [
         {
           "key": "Content-Type",

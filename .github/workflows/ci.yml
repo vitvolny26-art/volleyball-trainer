@@ -30,10 +30,11 @@ jobs:
 
       - name: Verify published Unity entry and compressed assets
         run: |
-          curl --fail --silent http://localhost:3000/training/court.html | grep -q 'trainer-build.*fd9639f'
-          curl --fail --silent http://localhost:3000/training/ | grep -q 'trainer-build.*fd9639f'
+          curl --fail --silent http://localhost:3000/training/court.html | grep -q 'trainer-build.*423202e'
+          curl --fail --silent http://localhost:3000/training/ | grep -q 'trainer-build.*423202e'
+          curl --fail --silent --head http://localhost:3000/training/Build/Volleyball-Trainer-WebGL-423202e.loader.js >/dev/null
           for file in wasm.br framework.js.br data.br; do
-            headers=$(curl --fail --silent --head "http://localhost:3000/training/Build/Volleyball-Trainer-WebGL-fd9639f.${file}")
+            headers=$(curl --fail --silent --head "http://localhost:3000/training/Build/Volleyball-Trainer-WebGL-423202e.${file}")
             printf '%s\n' "$headers" | grep -qi 'content-encoding: br'
             if [ "$file" = wasm.br ]; then printf '%s\n' "$headers" | grep -qi 'content-type: application/wasm'; fi
           done
